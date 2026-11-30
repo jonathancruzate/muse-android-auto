@@ -1,18 +1,18 @@
 # Muse for Android Auto — how Muse interacts with and uses this app
 
 Muse for Android Auto is the Android Auto media app that gives
-Jonathan eyes-free controls for a Muse voice session while driving:
+the user eyes-free controls for a Muse voice session while driving:
 its playback buttons are repurposed as the voice session's controls
 (mic button starts/hangs up, Play/Pause mute and unmute his mic).
-Project: `~/workspace/muse-android-auto/` (app in `auto-app/`;
+Project: `<workspace>/muse-android-auto/` (app in `auto-app/`;
 repo `jonathancruzate/muse-android-auto`). The deep record is
 `auto-app/README.md` — a recreation-grade changelog per release.
 
-This skill ships with the app (Jonathan's standing rule, 2026-11-03:
+This skill ships with the app (the user's standing rule, 2026-11-03:
 every APK we build carries a skill teaching Muse how to interact
 with and use it). The in-repo copy is
-`~/workspace/muse-android-auto/SKILL.md`; the installed copy is
-`~/workspace/custom-skills/local-muse-android-auto/SKILL.md`. They
+`<workspace>/muse-android-auto/SKILL.md`; the installed copy is
+`<workspace>/custom-skills/local-muse-android-auto/SKILL.md`. They
 are the same document — update both in the same handling, always.
 
 ## The facts that shape everything
@@ -47,7 +47,7 @@ are the same document — update both in the same handling, always.
   2026-11-04) — album art is DYNAMIC (any user's own Muse avatar;
   see the guardrail below). It supersedes v2.5.4 (hardcoded one
   avatar, local-only, never pushed) and v2.5.3 (which had bundled
-  Jonathan's profile photo as the art).
+  the user's profile photo as the art).
 - **Signing:** one certificate since v1 (SHA-256 prefix
   `314b8616…`); keystore `auto-app/keystore/musedrive.keystore`,
   alias `musedrive`, password file alongside it (0600). Same
@@ -120,7 +120,7 @@ are the same document — update both in the same handling, always.
 
 ## Build lane (raw build — the guards are the point)
 
-- Build: `cd ~/workspace/muse-android-auto/auto-app && ./build.sh`.
+- Build: `cd <workspace>/muse-android-auto/auto-app && ./build.sh`.
   Raw javac/d8/aapt2 flow, **no Gradle, no emulator**. Toolchain:
   the meta-muse-widget SDK used read-only (build-tools 35.0.0,
   platform android-35) + Temurin JDK 21 from the local-rea tools.
@@ -169,7 +169,7 @@ are the same document — update both in the same handling, always.
   (grants are per-package and do not carry over); **re-import the
   three macros** (`.MUTE`/`.UNMUTE`/`.END` action strings move
   with the package; regenerate via `macros/build_macros.py`).
-- Phone-side setup checklist (Jonathan's hands, parked — never
+- Phone-side setup checklist (the user's hands, parked — never
   while driving; README v2.2.1): Android Auto → Developer
   settings → **Unknown sources ON** (required for any sideloaded
   Auto app to appear); Customize launcher → Muse for Android
@@ -190,7 +190,7 @@ are the same document — update both in the same handling, always.
   notification show the media service is alive; the CrashLog
   panel is the verdict for crashes — if a build "keeps crashing,"
   get a screenshot of that panel before theorizing.
-- In-car behavior is verified by Jonathan's parked tests (the
+- In-car behavior is verified by the user's parked tests (the
   checklist lives in `auto-app/README.md`). An adb/dumpsys
   verification lane is **not** established for this project —
   the README (v2.3.1) records the adb/logcat lane as
@@ -199,7 +199,7 @@ are the same document — update both in the same handling, always.
 
 ## When Muse reaches for this
 
-- Jonathan is driving (or about to) and wants to talk to Muse
+- the user is driving (or about to) and wants to talk to Muse
   hands-free: this app is the start/mute/hang-up surface — mic
   button toggles, Play/Pause or the volume-key holds mute, and
   in a live call he can also just say "mute" / "hang up" to Muse
@@ -218,7 +218,7 @@ are the same document — update both in the same handling, always.
 
 - **Album art in this app is the CURRENT USER'S Muse avatar,
   and it is DYNAMIC — never hardcode or commit any specific
-  user's avatar** (Jonathan's corrections, 2026-11-04: the app
+  user's avatar** (the user's corrections, 2026-11-04: the app
   accesses Muse, so it shows Muse, never the user — "make
   sure that it's dynamic to any user's Muse avatar, not just
   yours"). Resolution order, all in `MuseAvatar.java`:
@@ -233,8 +233,8 @@ are the same document — update both in the same handling, always.
   active avatar); (3) **generic fallback** — the bundled
   `res/drawable-nodpi/album_art.jpg` in the source is a
   non-person generic "M" placeholder. History: v2.5.3 shipped
-  Jonathan's profile photo; v2.5.4 hardcoded Stef's avatar
-  (Jonathan's Muse) and was superseded by v2.5.5 before ever
+  the user's profile photo; v2.5.4 hardcoded Muse's avatar
+  (the user's Muse) and was superseded by v2.5.5 before ever
   being pushed. Never bundle a person's photo or any one
   user's avatar as this app's committed art again.
 - **Never bypass the two build guards** (above) — a green build
