@@ -1,4 +1,4 @@
-# Muse for Android Auto — Android Auto media app (v2.5.5, built 2026-11-04)
+# Muse for Android Auto — Android Auto media app (v2.5.7)
 
 > **Renamed in v2.2.2:** the app's display name is now **Muse for
 > Android Auto** (Jonathan's order, 2026-10-31). It was formerly
@@ -909,3 +909,7 @@ adaptive icon (background #F0F2F5, foreground at 76% centred). Verified:
 icon extracted from the built APK matches the approved art; apksigner
 verify passed. APK: Muse-Android-Auto-2.5.6.apk, SHA-256 `243b992bccd6e1871aa341d0135206dea8cafc538ae61134afa5bc2d7887c7b4`.
 Not installed by this handling; ready to install.
+
+## Updates with Obtainium
+
+Or add this repo in [Obtainium](https://github.com/ImranR98/Obtainium): it tracks the GitHub releases and keeps the app updated automatically. It works really well.
