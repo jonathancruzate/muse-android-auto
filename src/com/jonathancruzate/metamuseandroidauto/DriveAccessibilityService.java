@@ -34,6 +34,16 @@ import java.util.List;
  *     button when the Muse window appears (SessionState
  *     .awaitingVoiceTap), which starts the same session the deep
  *     link would have.
+ *
+ *  4. The stateless toggle hunt (v2.5.8): toggleTalk() arms
+ *     SessionState.awaitingToggle and opens Muse; on the first
+ *     readable Muse window this service decides from what is
+ *     live — session UI present (isVoiceSessionLive) -> endCall(),
+ *     absent -> the voice-button tap. No stored state is read or
+ *     written for the decision (Jonathan's order 2026-12-11).
+ *     The same observation maintains SessionState.armed, the
+ *     in-memory volume-key gate: session UI seen -> armed, Muse
+ *     window with a voice button and no session UI -> disarmed.
  */
 public class DriveAccessibilityService extends AccessibilityService {
 
@@ -51,11 +61,9 @@ public class DriveAccessibilityService extends AccessibilityService {
     protected void onServiceConnected() {
         instance = this;
         CrashLog.install(this);
-        // v2.5.2: restore the persisted session flag — volume-key
-        // interception and the mic toggle key off SessionState.armed,
-        // and this service may be the first component up in a fresh
-        // process for a session started earlier.
-        SessionState.load(this);
+        // v2.5.8: nothing to restore — there is no persisted
+        // session flag anymore. SessionState.armed starts false
+        // and is re-derived from the next Muse window observation.
     }
 
     @Override
@@ -70,13 +78,21 @@ public class DriveAccessibilityService extends AccessibilityService {
         // uncaught throw here is a background crash loop — the
         // exact "crashing frequently" pattern Device Care reports.
         try {
-            // Window content is read on demand in endCall(); events only
-            // wake the voice-button hunt while a Talk is pending.
-            if (SessionState.awaitingVoiceTap && event != null
-                    && event.getPackageName() != null
-                    && "com.facebook.aura".contentEquals(event.getPackageName())) {
-                scheduleVoiceHunt();
+            if (event == null || event.getPackageName() == null
+                    || !"com.facebook.aura".contentEquals(event.getPackageName())) {
+                return;
             }
+            // Window content is read on demand in endCall(); events
+            // wake the hunts while a Talk or a Toggle is pending.
+            if (SessionState.awaitingVoiceTap) scheduleVoiceHunt();
+            if (SessionState.awaitingToggle) scheduleToggleHunt();
+            // v2.5.8: keep the volume-key gate (SessionState.armed)
+            // observation-derived — a Muse window showing the
+            // session UI arms it; a Muse window showing the voice
+            // button with no session UI disarms it (e.g. a session
+            // ended on Muse's own screen). Cheap node checks on
+            // Muse events only; never writes anything to disk.
+            reconcileArmedFromWindow();
         } catch (Throwable t) { CrashLog.record(this, "onAccessibilityEvent", t); }
     }
 
@@ -94,6 +110,7 @@ public class DriveAccessibilityService extends AccessibilityService {
             if (tryTapVoiceButton()) {
                 SessionState.awaitingVoiceTap = false;
                 voiceHuntRunning = false;
+                SessionState.setArmed(true);
                 SessionControl.buzz(DriveAccessibilityService.this, 80);
                 return;
             }
@@ -112,6 +129,183 @@ public class DriveAccessibilityService extends AccessibilityService {
         voiceHuntRunning = true;
         voiceHuntAttempts = 0;
         handler.postDelayed(voiceHuntStep, 400);
+    }
+
+    // ---- live-session detection (v2.5.8) ----
+
+    private static final String[] SESSION_IDS = {
+            "com.facebook.aura:id/hatch-voice-end-call-button",
+            "com.facebook.aura:id/hatch-voice-call-connected",
+            "com.facebook.aura:id/hatch-floating-call-controls",
+            "com.facebook.aura:id/end_voice_button",
+            "com.facebook.aura:id/end_call_button",
+            "com.facebook.aura:id/voice_end_call",
+    };
+    private static final String[] SESSION_LABELS = {
+            "End voice call", "Mute voice call", "End call", "Hang up", "Leave call",
+    };
+    private static final String[] VOICE_IDS = {
+            "com.facebook.aura:id/hatch_voice_button",
+            "com.facebook.aura:id/voice_button",
+            "com.facebook.aura:id/voice_call_button",
+            "com.facebook.aura:id/start_voice_button",
+    };
+
+    private AccessibilityNodeInfo museRoot() {
+        try {
+            AccessibilityNodeInfo root = getRootInActiveWindow();
+            if (root == null || root.getPackageName() == null
+                    || !"com.facebook.aura".contentEquals(root.getPackageName())) {
+                return null;
+            }
+            return root;
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    private boolean hasAnyId(AccessibilityNodeInfo root, String[] ids) {
+        for (String id : ids) {
+            try {
+                List<AccessibilityNodeInfo> nodes = root.findAccessibilityNodeInfosByViewId(id);
+                if (nodes != null && !nodes.isEmpty()) return true;
+            } catch (Throwable ignored) {}
+        }
+        return false;
+    }
+
+    /** True when the Muse window shows a live voice session.
+     *  Detection only — this never clicks. (searchByDescription
+     *  below clicks as a side effect when it matches, so label
+     *  detection uses findAccessibilityNodeInfosByText plus a
+     *  non-clicking description walk — see hasDescription.) */
+    private boolean isVoiceSessionLive(AccessibilityNodeInfo root) {
+        if (hasAnyId(root, SESSION_IDS)) return true;
+        for (String label : SESSION_LABELS) {
+            try {
+                List<AccessibilityNodeInfo> nodes = root.findAccessibilityNodeInfosByText(label);
+                if (nodes != null) {
+                    for (AccessibilityNodeInfo n : nodes) {
+                        CharSequence t = n.getText();
+                        CharSequence d = n.getContentDescription();
+                        if ((t != null && label.equalsIgnoreCase(t.toString()))
+                                || (d != null && label.equalsIgnoreCase(d.toString()))) {
+                            return true;
+                        }
+                    }
+                }
+                if (hasDescription(root, label)) return true;
+            } catch (Throwable ignored) {}
+        }
+        return false;
+    }
+
+    private boolean hasDescription(AccessibilityNodeInfo node, String label) {
+        try {
+            if (node == null) return false;
+            CharSequence desc = node.getContentDescription();
+            if (desc != null && label.equalsIgnoreCase(desc.toString())) return true;
+            for (int i = 0; i < node.getChildCount(); i++) {
+                if (hasDescription(node.getChild(i), label)) return true;
+            }
+            return false;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    private boolean hasVoiceButton(AccessibilityNodeInfo root) {
+        if (hasAnyId(root, VOICE_IDS)) return true;
+        String[] labels = {"Voice call", "Start voice call", "Voice mode", "Voice", "Talk"};
+        for (String label : labels) {
+            try {
+                List<AccessibilityNodeInfo> nodes = root.findAccessibilityNodeInfosByText(label);
+                if (nodes != null && !nodes.isEmpty()) return true;
+                if (hasDescription(root, label)) return true;
+            } catch (Throwable ignored) {}
+        }
+        return false;
+    }
+
+    /** Maintain SessionState.armed from live observation (v2.5.8). */
+    private void reconcileArmedFromWindow() {
+        try {
+            AccessibilityNodeInfo root = museRoot();
+            if (root == null) return;
+            if (isVoiceSessionLive(root)) {
+                SessionState.setArmed(true);
+            } else if (hasVoiceButton(root)) {
+                SessionState.setArmed(false);
+            }
+        } catch (Throwable t) { CrashLog.record(this, "reconcileArmedFromWindow", t); }
+    }
+
+    // ---- the stateless toggle hunt (v2.5.8) ----
+
+    /** Kick from SessionControl.toggleTalkNow(): covers Muse
+     *  already being foreground, where the re-launch may emit no
+     *  fresh window event. Single-flight with the event path. */
+    public void beginToggleHunt() {
+        if (SessionState.awaitingToggle) scheduleToggleHunt();
+    }
+
+    private int toggleHuntAttempts = 0;
+    private boolean toggleHuntRunning = false;
+    private final Runnable toggleHuntStep = new Runnable() {
+        @Override
+        public void run() {
+            try {
+                if (!SessionState.awaitingToggle) {
+                    toggleHuntRunning = false;
+                    return;
+                }
+                AccessibilityNodeInfo root = museRoot();
+                if (root != null) {
+                    if (!SessionState.toggleDecided) {
+                        SessionState.toggleEnding = isVoiceSessionLive(root);
+                        SessionState.toggleDecided = true;
+                    }
+                    if (SessionState.toggleEnding) {
+                        // End: endCall() taps the end control or
+                        // falls back Back -> Home on its own.
+                        SessionState.clearToggleHunt();
+                        toggleHuntRunning = false;
+                        SessionState.setArmed(false);
+                        SessionControl.end(DriveAccessibilityService.this);
+                        return;
+                    }
+                    if (tryTapVoiceButton()) {
+                        SessionState.clearToggleHunt();
+                        toggleHuntRunning = false;
+                        SessionState.setArmed(true);
+                        SessionControl.buzz(DriveAccessibilityService.this, 80);
+                        DriveMediaService svc = DriveMediaService.active;
+                        if (svc != null) svc.reflectPlaying();
+                        return;
+                    }
+                }
+                toggleHuntAttempts++;
+                if (toggleHuntAttempts >= 8) { // ~7s of retries, then stop
+                    // Nothing tapped and nothing stored: the next
+                    // press decides fresh from the live screen.
+                    SessionState.clearToggleHunt();
+                    toggleHuntRunning = false;
+                    return;
+                }
+                handler.postDelayed(this, 900);
+            } catch (Throwable t) {
+                CrashLog.record(DriveAccessibilityService.this, "toggleHuntStep", t);
+                SessionState.clearToggleHunt();
+                toggleHuntRunning = false;
+            }
+        }
+    };
+
+    private void scheduleToggleHunt() {
+        if (toggleHuntRunning) return;
+        toggleHuntRunning = true;
+        toggleHuntAttempts = 0;
+        handler.postDelayed(toggleHuntStep, 400);
     }
 
     private boolean tryTapVoiceButton() {

@@ -39,9 +39,10 @@ import java.util.List;
  *               Muse's own voice button); session live -> HANG UP
  *               (the same accessibility end-call tap as Stop).
  *               Press it to talk to Muse; press it again to
- *               hang up. The toggle state (SessionState.armed) is
- *               persisted on the phone, so it survives this
- *               service being restarted mid-session. Works with
+ *               hang up. The toggle is stateless (v2.5.8): the
+ *               decision is read from the live Muse window at
+ *               press time, never from stored state, so a service
+ *               restart cannot invert it. Works with
  *               the phone screen off too: SessionControl wakes
  *               the phone and unlocks the keyguard path first
  *               (WakeActivity) — with a secure lock screen the
@@ -113,10 +114,9 @@ public class DriveMediaService extends MediaBrowserServiceCompat {
         CrashLog.install(this);
         active = this;
         try {
-            // v2.5.2: restore the persisted voice-session toggle
-            // state before anything can act on it — this service
-            // may be a fresh process for a session started earlier.
-            SessionState.load(this);
+            // v2.5.8: no persisted toggle state to restore — the
+            // toggle is stateless and SessionState.armed is
+            // re-derived from live Muse window observation.
             audioManager = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
 
             session = new MediaSessionCompat(this, "MuseDrive");

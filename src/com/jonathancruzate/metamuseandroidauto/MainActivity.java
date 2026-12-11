@@ -28,7 +28,8 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         CrashLog.install(this);
-        SessionState.load(this); // v2.5.2: persisted mic-toggle state
+        // v2.5.8: no persisted mic-toggle state to load — the
+        // toggle is stateless (SessionState doc).
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);

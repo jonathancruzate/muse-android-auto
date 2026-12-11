@@ -14,12 +14,13 @@ import android.widget.Toast;
  *  session — with NO MacroDroid in the path.
  *
  *    talk()   -> ACTION_ASSIST into Muse (ungated, REA-verified)
- *    toggleTalk() -> the microphone button (v2.5.2): no session
- *                live -> talk(); session live -> end(). State is
- *                SessionState.armed, persisted on the phone, so
- *                the toggle survives media-service restarts —
- *                the same toggle the Muse Voice Mode Shortcut
- *                app's button performs.
+ *    toggleTalk() -> the microphone button (v2.5.2; stateless
+ *                since v2.5.8): opens Muse and lets the
+ *                accessibility service decide from the live Muse
+ *                window — no session UI -> start; session UI ->
+ *                hang up. No state is stored or consulted for the
+ *                decision (Jonathan's order 2026-12-11, the same
+ *                fix as Muse Voice Mode Shortcut v1.9.0).
  *    mute()   -> AudioManager.setMicrophoneMute(true)
  *    unmute() -> AudioManager.setMicrophoneMute(false)
  *    end()    -> accessibility service taps Muse's end-call
@@ -78,7 +79,9 @@ public final class SessionControl {
     public static void doTalk(Context ctx) {
         try {
             CrashLog.install(ctx);
-            SessionState.setArmed(ctx, true);
+            // v2.5.8: no belief is written here — the accessibility
+            // service sets SessionState.armed when its tap lands
+            // and when it observes the session UI.
             SessionState.awaitingVoiceTap = true;
             DriveActions.startClaudeAssist(ctx);
             DriveMediaService svc = DriveMediaService.active;
@@ -122,23 +125,52 @@ public final class SessionControl {
     /** v2.5.2: the microphone button TOGGLES Muse Voice Mode
      *  (Jonathan's order 2026-11-01, from his in-car test: the mic
      *  button started a session but pressing it again did nothing,
-     *  so there was no way to hang up from Android Auto). No
-     *  session live -> start one (talk). Session live -> hang up
-     *  (end: the accessibility end-call hunt, Back -> Home
-     *  fallback — the exact path Stop / "Hang up" already used).
-     *  State is SessionState.armed, persisted on the phone, so
-     *  the decision stays correct even if the media service was
-     *  restarted since the session started. */
+     *  so there was no way to hang up from Android Auto).
+     *
+     *  v2.5.8: the toggle is STATELESS (Jonathan's order
+     *  2026-12-11). It no longer reads SessionState.armed — up to
+     *  v2.5.7 that flag was persisted, and a session ended outside
+     *  this app left it stale, so the next press ran the wrong
+     *  half of the toggle. Now the press opens Muse (the same
+     *  wake trampoline as talk/end when the screen is off) and
+     *  the accessibility service's toggle hunt decides from the
+     *  live Muse window: session UI present -> end tap, absent
+     *  -> voice-button tap. Nothing is stored, so the decision
+     *  cannot desync. */
     public static void toggleTalk(Context ctx) {
         try {
             CrashLog.install(ctx);
-            SessionState.ensureLoaded(ctx);
-            if (SessionState.armed) {
-                end(ctx);
+            if (screenReady(ctx)) {
+                toggleTalkNow(ctx);
             } else {
-                talk(ctx);
+                wakeScreen(ctx);
+                WakeActivity.launch(ctx, WakeActivity.OP_TOGGLE);
             }
         } catch (Throwable t) { CrashLog.record(ctx, "SessionControl.toggleTalk", t); }
+    }
+
+    /** Run the stateless toggle hunt right now. Called by
+     *  toggleTalk() when the screen is usable, and by WakeActivity
+     *  after a wake + keyguard dismissal. */
+    public static void toggleTalkNow(Context ctx) {
+        try {
+            DriveAccessibilityService a11y = DriveAccessibilityService.instance;
+            if (a11y != null) {
+                SessionState.clearToggleHunt();
+                SessionState.awaitingToggle = true;
+                DriveActions.startClaudeAssist(ctx);
+                // If Muse was already foreground, its re-launch may
+                // emit no fresh window event; kick the hunt directly
+                // too (the service's scheduler is single-flight).
+                a11y.beginToggleHunt();
+            } else {
+                try {
+                    Toast.makeText(ctx,
+                            "Muse Voice Mode toggle needs the Muse for Android Auto accessibility service enabled",
+                            Toast.LENGTH_LONG).show();
+                } catch (Throwable ignored) {}
+            }
+        } catch (Throwable t) { CrashLog.record(ctx, "SessionControl.toggleTalkNow", t); }
     }
 
     public static void mute(Context ctx) {
@@ -152,7 +184,8 @@ public final class SessionControl {
 
     public static void unmute(Context ctx) {
         try {
-            SessionState.setArmed(ctx, true);
+            // v2.5.8: unmute no longer writes a session belief —
+            // SessionState.armed is observation-derived only.
             Mic.set(ctx, false);
             buzz(ctx, 80);
             DriveMediaService svc = DriveMediaService.active;
@@ -181,7 +214,7 @@ public final class SessionControl {
                 wakeScreen(ctx);
                 WakeActivity.launch(ctx, WakeActivity.OP_END);
             }
-            SessionState.setArmed(ctx, false);
+            SessionState.setArmed(false);
             SessionState.awaitingVoiceTap = false;
             DriveMediaService svc = DriveMediaService.active;
             if (svc != null) svc.reflectStopped();

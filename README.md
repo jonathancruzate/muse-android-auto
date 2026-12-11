@@ -1,4 +1,4 @@
-# Muse for Android Auto — Android Auto media app (v2.5.7)
+# Muse for Android Auto — Android Auto media app (v2.5.8)
 
 > **Renamed in v2.2.2:** the app's display name is now **Muse for
 > Android Auto** (Jonathan's order, 2026-10-31). It was formerly
@@ -35,14 +35,13 @@ session's eyes-free controls.
   controls are the product (verified against the current code,
   v2.5.2):
   - **Microphone button ("Talk to Muse") = the voice toggle.**
-    Press it with no session live and it starts Muse Voice Mode:
-    arms the session, fires the REA-verified ungated ACTION_ASSIST
-    intent into com.facebook.aura, and the app's accessibility
-    service taps Muse's own voice button. Press it again while a
-    session is live and it hangs up — the same accessibility
-    end-call tap as Stop / "Hang up". The toggle state is
-    persisted on the phone (SharedPreferences), so it stays
-    correct across media-service restarts.
+    Press it and the accessibility service decides from the live
+    Muse window: no session UI → it fires the REA-verified
+    ungated ACTION_ASSIST intent into com.facebook.aura and taps
+    Muse's own voice button (session starts); session UI → it
+    hangs up, the same accessibility end-call tap as Stop /
+    "Hang up". The toggle is stateless since v2.5.8 — no stored
+    state decides its direction (see the v2.5.8 section).
   - **Play / Pause = your microphone only**, once a session is
     running: **Play = mic live** (system mic unmute), **Pause =
     mic muted** (system mic mute; the session stays up). Play and
@@ -909,6 +908,50 @@ adaptive icon (background #F0F2F5, foreground at 76% centred). Verified:
 icon extracted from the built APK matches the approved art; apksigner
 verify passed. APK: Muse-Android-Auto-2.5.6.apk, SHA-256 `243b992bccd6e1871aa341d0135206dea8cafc538ae61134afa5bc2d7887c7b4`.
 Not installed by this handling; ready to install.
+
+## v2.5.8 (2026-12-11) — stateless mic toggle, no stored state
+
+Jonathan's order 2026-12-11 (the same fix as Muse Voice Mode
+Shortcut v1.9.0, applied fleet-wide at his ask): no stored state
+is necessary for a toggle. Up to v2.5.7 the mic toggle decided
+its direction from `SessionState.armed`, persisted in
+SharedPreferences (`muse_drive_session`) since v2.5.2 — the same
+persisted-toggle model as the Shortcut app, and the same bug:
+a session ended outside this app (hang-up on Muse's own UI,
+Muse crashing) left the persisted flag stale, so the next mic
+press ran the wrong half of the toggle.
+
+What changed:
+- `SessionState` holds no SharedPreferences at all. `armed`
+  survives only as the in-memory volume-key gate, and it is
+  observation-derived: DriveAccessibilityService sets it when it
+  sees the session UI (or its start tap lands) and clears it
+  when it sees Muse with a voice button and no session, on
+  end(), and when a toggle hunt ends a session. A process
+  restart starts it disarmed and the next Muse observation
+  re-derives it — a restart can briefly lose the volume-key
+  gate, but can never invert the toggle.
+- `SessionControl.toggleTalk()` consults nothing: screen ready
+  → `toggleTalkNow()` arms the toggle hunt, opens Muse, and the
+  service decides on the first readable Muse window (session
+  markers: `hatch-voice-end-call-button`,
+  `hatch-voice-call-connected`, `hatch-floating-call-controls`,
+  the end-call ids, "End voice call" / "Mute voice call" — the
+  set Muse Device Assistance v1.5.2 verified live). Screen off
+  → the WakeActivity trampoline with a new OP_TOGGLE, deciding
+  only after the keyguard dismisses. Service not running → one
+  direction-free toast.
+- doTalk()/unmute() no longer write session belief.
+
+Verified at build time: full build clean (both v2.3.2 guards
+pass), same cert (`314b8616…`), versionCode 19; source and dex
+audits show no `muse_drive_session` and no SharedPreferences
+use in the app's own code (dex SharedPreferences references are
+androidx library internals). APK: `Muse-Android-Auto-2.5.8.apk`,
+800,562 B, SHA-256
+`d346438a3f25b360126d55cae1f2295d601fe86891af37d97ddfb1d86dc11d40`.
+Not installed by this handling; on-device verification is
+Jonathan's next in-car (or test-panel) toggle.
 
 ## Updates with Obtainium
 

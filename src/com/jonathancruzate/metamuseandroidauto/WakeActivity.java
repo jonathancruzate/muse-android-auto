@@ -34,11 +34,12 @@ import android.view.WindowManager;
  *      runs only after the driver authenticates. Android gives
  *      no app a way around a secure keyguard, and this app does
  *      not try — that is a stated limit, not a bug.
- *  On cancel: a START is aborted (nothing armed — arming a
- *  session that never started would invert the mic toggle's
- *  state — and the car UI is reset). On dismiss error a START
- *  also aborts, while an END still makes its best-effort
- *  attempt, matching end()'s degrade-gracefully contract.
+ *  On cancel: a START is aborted (nothing armed, nothing
+ *  stored — and the car UI is reset); a TOGGLE aborts the same
+ *  way, since it can only decide once Muse's window is
+ *  reachable. On dismiss error a START or TOGGLE also aborts,
+ *  while an END still makes its best-effort attempt, matching
+ *  end()'s degrade-gracefully contract.
  *  Translucent, excluded from recents, finishes as soon as the
  *  op is handed off. */
 public class WakeActivity extends Activity {
@@ -46,6 +47,7 @@ public class WakeActivity extends Activity {
     public static final String EXTRA_OP = "op";
     public static final String OP_START = "start";
     public static final String OP_END = "end";
+    public static final String OP_TOGGLE = "toggle";
 
     private String op = OP_START;
     private boolean proceeded = false;
@@ -94,6 +96,10 @@ public class WakeActivity extends Activity {
         try {
             if (OP_END.equals(op)) {
                 SessionControl.endCallNow(this);
+            } else if (OP_TOGGLE.equals(op)) {
+                // v2.5.8: the stateless toggle decides only once
+                // Muse's window is reachable, i.e. from here.
+                SessionControl.toggleTalkNow(this);
             } else {
                 SessionControl.doTalk(this);
             }

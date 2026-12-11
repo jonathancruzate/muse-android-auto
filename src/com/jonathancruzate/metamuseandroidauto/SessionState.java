@@ -1,27 +1,38 @@
 package com.jonathancruzate.metamuseandroidauto;
 
-import android.content.Context;
-import android.content.SharedPreferences;
-
 /** Process-wide session state for Muse for Android Auto v2.
  *
- *  armed: a Muse voice session is (believed) live — set by Talk /
- *  Play, cleared by End / Stop. The accessibility service only
- *  intercepts volume keys while armed, so normal volume behavior
- *  is untouched the rest of the day.
+ *  armed: a Muse voice session is (observed) live. It gates ONLY
+ *  the volume-key interception — the accessibility service
+ *  consumes volume keys while a session is armed, so everyday
+ *  volume behavior is untouched the rest of the day.
  *  micMuted: last known system microphone mute state.
  *
- *  v2.5.2: `armed` is PERSISTED (SharedPreferences) as well as held
- *  in the volatile below. The persisted copy is the toggle state
- *  for the microphone button (SessionControl.toggleTalk): the
- *  media service / process can be killed and restarted by Android
- *  Auto at any time, and a purely in-memory flag would reset to
- *  "no session" while a voice session is actually live — the
- *  second microphone press would then re-start instead of hanging
- *  up. Same persisted-toggle model as the Muse Voice Mode
- *  Shortcut app. The volatile remains the in-process source of
- *  truth (all components share one process); load() refreshes it
- *  from disk, setArmed() writes both. */
+ *  NO STORED STATE (v2.5.8, Jonathan's order 2026-12-11 — the
+ *  same fix as Muse Voice Mode Shortcut v1.9.0): up to v2.5.7
+ *  `armed` was PERSISTED (SharedPreferences `muse_drive_session`)
+ *  and toggleTalk() decided its direction from that persisted
+ *  copy — "the same persisted-toggle model as the Muse Voice
+ *  Mode Shortcut app", as the old comment here proudly said.
+ *  That model is the bug: the persisted flag is a stale copy of
+ *  a fact the phone already knows, and it diverged whenever a
+ *  session ended outside this app (hang-up on Muse's own UI,
+ *  Muse crashing), leaving the next microphone press to run the
+ *  wrong half of the toggle. Since v2.5.8:
+ *    - toggleTalk() stores and consults NOTHING: it opens Muse
+ *      and the accessibility service decides from the live Muse
+ *      window (session UI present -> end it; absent -> start it).
+ *    - `armed` is in-memory only and observation-derived: the
+ *      accessibility service sets it when it sees the session UI
+ *      (or its start tap lands) and clears it when it sees Muse
+ *      without a session, when a session ends, or when the toggle
+ *      hunt ends one. It is never written to disk, so a process
+ *      restart starts it at "not armed" and the next Muse window
+ *      observation re-derives it — a restart can only lose the
+ *      volume-key gate briefly, never invert a toggle.
+ *    - awaitingToggle / toggleDecided / toggleEnding are the
+ *      per-trigger hunt flags for the stateless toggle, cleared
+ *      when the hunt resolves. */
 public final class SessionState {
     public static volatile boolean armed = false;
     public static volatile boolean micMuted = false;
@@ -31,39 +42,22 @@ public final class SessionState {
      *  started by opening Muse and tapping its own button). */
     public static volatile boolean awaitingVoiceTap = false;
 
-    private static final String PREFS = "muse_drive_session";
-    private static final String KEY_ARMED = "armed";
-    private static volatile boolean loaded = false;
+    /** v2.5.8: the stateless toggle hunt (see class doc). */
+    public static volatile boolean awaitingToggle = false;
+    public static volatile boolean toggleDecided = false;
+    public static volatile boolean toggleEnding = false;
 
     private SessionState() {}
 
-    /** Refresh the in-memory flag from disk. Cheap; safe to call
-     *  from any component's entry point. */
-    public static void load(Context ctx) {
-        try {
-            SharedPreferences p = ctx.getApplicationContext()
-                    .getSharedPreferences(PREFS, Context.MODE_PRIVATE);
-            armed = p.getBoolean(KEY_ARMED, false);
-            loaded = true;
-        } catch (Throwable ignored) {
-            // Persistence is a robustness layer, never a crash path.
-        }
-    }
-
-    /** Load once per process if no component has loaded yet. */
-    public static void ensureLoaded(Context ctx) {
-        if (!loaded) load(ctx);
-    }
-
-    /** Set the session-active flag in memory AND on disk. */
-    public static void setArmed(Context ctx, boolean value) {
+    /** Set the observed session-active flag (memory only). */
+    public static void setArmed(boolean value) {
         armed = value;
-        try {
-            ctx.getApplicationContext()
-                    .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-                    .edit().putBoolean(KEY_ARMED, value).apply();
-            loaded = true;
-        } catch (Throwable ignored) {
-        }
+    }
+
+    /** Clear the per-trigger toggle hunt flags. */
+    public static void clearToggleHunt() {
+        awaitingToggle = false;
+        toggleDecided = false;
+        toggleEnding = false;
     }
 }
