@@ -230,6 +230,24 @@ never reaches the phone's updater. Before 2026-12-11 the
 releases were cut by hand; the browser lane is the standing
 procedure since the user's order that night.
 
+
+### Binary art on GitHub (icon PNGs, album art)
+
+The connector snapshot push is UTF-8 text only, and
+`create_or_update_file` takes a text string the server encodes,
+so neither lane can carry PNG/JPG bytes without corruption.
+Binary art updates go through the GitHub web UI upload lane
+(proven Dec 4, 2026, the real Muse icon rebase), then verify
+by comparing remote blob SHAs from `get_file_contents` against
+local git blob hashes. Verified Dec 16, 2026: all 12 app
+resource binaries on remote (10 mipmap launcher PNGs,
+`ic_launcher_foreground.png`, `album_art.jpg`) already match
+the shipped local art blob for blob, and `docs/icon/` matches
+the icon master; only the local `github-export/` tree was
+stale, and it was synced to local truth the same day. Do not
+report remote icon art as staged without measuring blob SHAs
+first.
+
 ## Guardrails / regression rules
 
 - **Album art in this app is the CURRENT USER'S Muse avatar,
