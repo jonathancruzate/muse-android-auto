@@ -979,7 +979,10 @@ apksigner certificate SHA-256 starts `314b8616`, the same
 certificate since v1, so it upgrades in place. In-car
 verification is still owed. APK:
 `Muse-Android-Auto-2.6.3.apk`, 804,658 B, SHA-256
-`3644c3b430c729afa1484cb27e55e9d1aa3d50b757b4f971a1811230f68cdfea`.
+`3644c3b430c729afa1484cb27e55e9d1aa3d50b757b4f971a1811230f68cdfea`. Released Dec 16, 2026 as [v2.6.3](https://github.com/jonathancruzate/muse-android-auto/releases/tag/v2.6.3),
+Latest, verified by connector get_latest_release read-back
+(tag v2.6.3, title Muse for Android Auto 2.6.3, asset
+804,658 bytes, published 3:11 PM ET).
 
 ## Updates with Obtainium
 
