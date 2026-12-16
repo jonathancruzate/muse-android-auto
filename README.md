@@ -1,7 +1,7 @@
-# Muse for Android Auto — Android Auto media app (v2.5.8)
+# Muse for Android Auto: Android Auto media app (v2.6.3, built 2026-12-14)
 
 > **Renamed in v2.2.2:** the app's display name is now **Muse for
-> Android Auto** (Jonathan's order, 2026-10-31). It was formerly
+> Android Auto** (the user's order, 2026-10-31). It was formerly
 > displayed as **Muse Drive** (v1.0.0–v2.2.1, below). Same package
 > (`com.jonathancruzate.musedrive`), same signing certificate, same
 > repo — only the public/display identity changed, and it upgrades
@@ -11,11 +11,11 @@
 > **Superseded in v2.4.1 (below):** the package was renamed
 > again to `com.jonathancruzate.metamuseandroidauto`, aligning
 > with the `com.jonathancruzate.metamuse<product>` family package
-> taxonomy of the Meta Muse companion apps (Jonathan's order,
+> taxonomy of the Meta Muse companion apps (the user's order,
 > 2026-11-01) — another reinstall.
 
 An Android Auto app for the driving voice project, built at
-Jonathan's direct ask ("make an app for Android Auto") after the
+the user's direct ask ("make an app for Android Auto") after the
 route comparison showed a Muse *voice* app can't exist in Auto:
 Google's calling/messaging car categories are closed/testing-only
 and Meta Muse declares no car support at all. **Media is the one
@@ -42,14 +42,7 @@ session's eyes-free controls.
     hangs up, the same accessibility end-call tap as Stop /
     "Hang up". The toggle is stateless since v2.5.8 — no stored
     state decides its direction (see the v2.5.8 section).
-  - **Play / Pause = your microphone only**, once a session is
-    running: **Play = mic live** (system mic unmute), **Pause =
-    mic muted** (system mic mute; the session stays up). Play and
-    Pause never start or end a session.
-  - **Mute button = the same mic mute as Pause**, in one tap. It
-    mutes YOUR microphone — not Muse's speaker.
-  - **Stop / "Hang up" = end the voice session** (the
-    accessibility service taps Muse's end-call button).
+  - **Play/Pause = mic live/muted; Mute/Unmute custom action flips with mic state; Stop/Hang up ends the session (v2.6.3 fixes, see below).**
 - Since v2, mute/unmute/end all run in-app
   (`AudioManager.setMicrophoneMute()` and the app's own
   accessibility service); the v1 MacroDroid broadcast path below
@@ -73,7 +66,7 @@ confirms the `com.google.android.gms.car.application` meta-data,
 the exported MediaBrowserService, and all four action strings in
 the DEX.
 
-## Parked on-device test (Jonathan's hands, when not driving)
+## Parked on-device test (the user's hands, when not driving)
 
 1. Install the APK; import the four driving macros.
 2. Android Auto → Settings → Developer settings → **Unknown
@@ -92,7 +85,7 @@ the DEX.
 
 ## v2.5.3 — display name capitalized: "Muse Voice Mode" (2026-11-02, versionCode 14)
 
-Jonathan's order (2026-11-02): the voice feature's display name
+the user's order (2026-11-02): the voice feature's display name
 is **"Muse Voice Mode"** — capital V, capital M — matching the
 Muse Voice Mode Shortcut app's name. Every user-facing
 occurrence of the old lowercase "Muse voice mode" is renamed:
@@ -106,7 +99,7 @@ occurrence of the old lowercase "Muse voice mode" is renamed:
   "start Muse Voice Mode").
 - Code comments and this README's current-state sections.
 
-Also in this release: **album art.** Jonathan's profile photo
+Also in this release: **album art.** the user's profile photo
 is bundled as `res/drawable-nodpi/album_art.jpg` (150×150) and
 wired into the media session — `METADATA_KEY_ALBUM_ART` and
 `METADATA_KEY_DISPLAY_ICON` on the session metadata, and
@@ -135,10 +128,10 @@ APK: `Muse-Android-Auto-2.5.3.apk`, 747,048 B, SHA-256
 
 ## v2.5.5 — album art is DYNAMIC: any user's Muse avatar (2026-11-04, versionCode 16)
 
-Jonathan's follow-up correction (2026-11-04, voice call): the
+the user's follow-up correction (2026-11-04, voice call): the
 art must be "dynamic to any user's Muse avatar, not just
 yours." v2.5.4 (below) hardcoded ONE specific Muse's avatar
-(Jonathan's own, Stef) as the bundled image — right for his
+(the user's own, Muse) as the bundled image — right for his
 phone, wrong for everyone else, and it was superseded before
 ever being pushed or released. v2.5.5 makes the art dynamic
 three ways, in priority order:
@@ -168,7 +161,7 @@ three ways, in priority order:
    in the source tree (and the github-export staging copy) is
    now a **generic, non-person placeholder** — a simple "M"
    mark on a solid background, no face, no person. No specific
-   user's avatar (not Stef's, not Jonathan's photo, not
+   user's avatar (not Muse's, not the user's photo, not
    anyone's) is committed anywhere in the source.
 
 Everything else is unchanged: same wiring
@@ -184,22 +177,22 @@ Verified — BOTH builds, both v2.3.2 guards passing on each:
   versionName 2.5.5; extracted
   `res/drawable-nodpi-v4/album_art.jpg` (22,686 B) is
   pixel-identical to the generic source (mean abs diff 0.0),
-  completely different from Stef's avatar (116.1) and from
-  Jonathan's profile photo (71.9), and visually confirmed as
+  completely different from Muse's avatar (116.1) and from
+  the user's profile photo (71.9), and visually confirmed as
   the generic "M" mark.
   APK: 763,432 B, SHA-256
   `8e58663f03da6763be8869a070968e92e028d5612ac361daa5f1073e7cdb4748`.
-- **Jonathan's personalized build** (`MUSE_AVATAR_FILE` =
+- **the user's personalized build** (`MUSE_AVATAR_FILE` =
   his active avatar `avatar-1792645695164555342-10.webp`):
   same cert and badging; extracted art is identical to the
   avatar-derived JPEG (0.0), near-identical to the avatar
-  webp (1.47), and completely different from Jonathan's
+  webp (1.47), and completely different from the user's
   photo (87.3) and from the generic placeholder (116.2).
   After the build, the source `album_art.jpg` was verified
   back to the generic placeholder (md5 `4fc34eff…` in both
   `res/` and `github-export/res/`). This personalized APK is
   the final `Muse-Android-Auto-2.5.5.apk` on disk — a LOCAL
-  artifact for Jonathan's phone, NOT the release candidate;
+  artifact for the user's phone, NOT the release candidate;
   the generic build above is what a release would ship.
   Personalized APK: 792,104 B, SHA-256
   `2fc94fb8191ddbce0395fd143597002155777e40dbaa536d13c02cb4a0d6c3cf`.
@@ -213,7 +206,7 @@ retried).
 
 ## v2.5.4 — album art corrected: the Muse avatar, not the user (2026-11-04, versionCode 15)
 
-Jonathan's correction (2026-11-04, voice call): the album art
+the user's correction (2026-11-04, voice call): the album art
 shipped in v2.5.3 was his profile photo, but the picture this
 app shows must be the **Muse avatar** — the app exists to
 access Muse from Android Auto, so it shows Muse, never the
@@ -406,7 +399,7 @@ the dex contains the new failure-logging path. APK:
 `Muse-Drive-2.2.1.apk`, SHA-256
 `576063d550681a679d0cc76b57393dd556115c5997544d13c64d308db86954a5`.
 
-### Phone-side checklist (Jonathan, parked — never while driving)
+### Phone-side checklist (the user, parked — never while driving)
 
 1. Android Auto settings → tap **Version** ~10× to unlock
    Developer settings → ⋮ → **Developer settings** → turn ON
@@ -423,7 +416,7 @@ the dex contains the new failure-logging path. APK:
 
 ## v2.2.2 — renamed to Muse for Android Auto (same day, versionCode 6)
 
-Display-name rename only, at Jonathan's order ("Call it Muse for
+Display-name rename only, at the user's order ("Call it Muse for
 Android Auto"). No behavior changes.
 
 - Manifest `android:label` (app + media service) →
@@ -435,7 +428,7 @@ Android Auto"). No behavior changes.
   certificate unchanged (`314b8616…`), so v2.2.2 upgrades in
   place over v2.2.1. The GitHub repo name (`muse-drive`) was
   unchanged in this release — only the app's display identity
-  moved. **Superseded 2026-11-01:** per Jonathan's rule that
+  moved. **Superseded 2026-11-01:** per the user's rule that
   every project name matches its project directory, the repo,
   the local project directory, and the VPS build directory were
   all renamed `muse-drive` / `driving-muse-voice` ->
@@ -443,7 +436,7 @@ Android Auto"). No behavior changes.
 - APK: `Muse-Drive-2.2.2.apk`, SHA-256
   `e7c0029bf0cb2a5ae77319ebeabccc30121410586586c0427ae09d112cba6424`.
 
-## v2.3.0 — Muse Widget app icon (2026-11-01, Jonathan's order)
+## v2.3.0 — Muse Widget app icon (2026-11-01, the user's order)
 
 All Muse APKs now carry the same app icon as the Muse Widget
 app. This app's blue vector mic-circle icon
@@ -463,7 +456,7 @@ versionCode 7.
 
 ## v2.3.1 — crash hardening + on-device crash capture (2026-11-01, versionCode 8)
 
-Jonathan reported the app "keeps crashing again" (2026-11-01
+the user reported the app "keeps crashing again" (2026-11-01
 ~14:46 EST). Corroboration found before building: Samsung Device
 Care posted a notification at 14:41 EST the same day — "Muse for
 Android Auto is crashing frequently. Put it in deep sleep to keep
@@ -531,14 +524,14 @@ upgrades in place over v2.3.0. APK: `Muse-Drive-2.3.1.apk`,
 `f332dfb5590d6fc66ae81aea100035b49fd9368ea4febb5b59655f2cfcc3899b`;
 `aapt2 dump badging` shows versionCode 8 / versionName 2.3.1;
 the DEX contains the CrashLog capture path. On-device
-verification is Jonathan's: install, open, use in Auto; Device
+verification is the user's: install, open, use in Auto; Device
 Care should stop flagging it.
 
 ## v2.3.2 — ROOT CAUSE FIX (2026-11-01, versionCode 9)
 
 The crash is found and fixed, with the trace to prove it.
 v2.3.1's CrashLog captured it on-device within minutes of
-install; Jonathan screenshotted the panel back at 14:54 EST:
+install; the user screenshotted the panel back at 14:54 EST:
 
 ```
 2026-11-01 14:54:20 EST — UNCAUGHT on main
@@ -608,7 +601,7 @@ APK: `Muse-Drive-2.3.2.apk`, 738,775 B, SHA-256
 `6e44d563b5a82b816ad7b96f90e16adc8139d150e50a39ef2615f0d52f976bb4`.
 
 The v2.3.1 hardening and CrashLog stay in — defense in depth,
-and CrashLog is what found this. On-device check for Jonathan:
+and CrashLog is what found this. On-device check for the user:
 install, open, tap Talk/Mute/Hang up on the test panel, and
 confirm the crash log panel shows no new UNCAUGHT entry; the
 media service should now start (the panel's status line and a
@@ -616,7 +609,7 @@ working media notification are the signs).
 
 ## v2.4.0 — package + APK renamed to match the GitHub project name (2026-11-01, versionCode 10)
 
-Jonathan's order (2026-11-01): all APKs and package names match
+the user's order (2026-11-01): all APKs and package names match
 their GitHub project names. This project is
 `jonathancruzate/muse-android-auto`, so v2.4.0 renames the app's
 identity to match — a rename-only release, no behavior changes:
@@ -646,7 +639,7 @@ identity to match — a rename-only release, no behavior changes:
   not regenerated. But because the *package name* is the app's
   identity on Android, **v2.4.0 does NOT upgrade in place** —
   uninstall the old `com.jonathancruzate.musedrive` app and
-  install v2.4.0 fresh (Jonathan accepted the reinstall). After
+  install v2.4.0 fresh (the user accepted the reinstall). After
   reinstalling, **re-enable the accessibility service** for the
   renamed app in Android Settings (accessibility grants are
   per-package and do not carry over), and re-import the three
@@ -663,7 +656,7 @@ APK: `Muse-Android-Auto-2.4.0.apk`, 738,775 B, SHA-256
 
 ## v2.4.1 — package aligned to the metamuse family scheme (2026-11-01, versionCode 11)
 
-Jonathan refined the naming scheme the same day v2.4.0 was
+the user refined the naming scheme the same day v2.4.0 was
 built (before v2.4.0 was ever released): **all** of his app
 packages now follow one family pattern under his domain —
 `com.jonathancruzate.metamuse<product>` — mirroring how Meta's
@@ -686,7 +679,7 @@ behavior changes:
   `talk-to-muse-start.macro` is byte-identical. **The three
   changed macros must be re-imported on the phone**, same as
   for v2.4.0.
-- **Macro filename correction (2026-11-01, Jonathan: "You're
+- **Macro filename correction (2026-11-01, the user: "You're
   muse not Claude"):** the two legacy macro files were renamed
   `mute-claude.macro` → `mute-muse.macro` and
   `unmute-claude.macro` → `unmute-muse.macro` (contents
@@ -719,7 +712,7 @@ APK: `Muse-Android-Auto-2.4.1.apk`, 738,775 B, SHA-256
 
 ## v2.5.0 — package renamed to the Meta Muse family taxonomy (2026-11-01, versionCode 11)
 
-Minutes after v2.4.0 shipped, Jonathan refined the naming rule:
+Minutes after v2.4.0 shipped, the user refined the naming rule:
 his Meta Muse companion apps share one package family,
 `com.jonathancruzate.meta<product>` (the Muse Widget is
 `com.jonathancruzate.metamusewidget`, following Meta's own
@@ -746,7 +739,7 @@ taxonomy for the Muse app family). v2.5.0 aligns this app:
   regenerated. But the package name is the app's identity, so
   **v2.5.0 does NOT upgrade in place over either earlier
   package** — uninstall the old app and install v2.5.0 fresh
-  (Jonathan accepted the reinstall). After reinstalling,
+  (the user accepted the reinstall). After reinstalling,
   **re-enable the accessibility service** for the renamed app
   (grants are per-package), and re-import the three macros.
 - The v2.3.2 build guards (empty-library fetch guard + dex
@@ -762,7 +755,7 @@ APK: `Muse-Android-Auto-2.5.0.apk`, 738,775 B, SHA-256
 
 ## v2.5.1 — the three car buttons, explained; "Muse voice mode" (2026-11-01, versionCode 12)
 
-Jonathan's in-car test (2026-11-01 evening): the app works, but
+the user's in-car test (2026-11-01 evening): the app works, but
 the instructions didn't match the car. The Auto player shows a
 microphone button, Play/Pause, and a mute button, and the old
 text led with Play/Pause — while the button that actually starts
@@ -807,7 +800,7 @@ APK: `Muse-Android-Auto-2.5.1.apk`, 738,775 B, SHA-256
 
 ## v2.5.2 — the microphone button hangs up too (2026-11-01, versionCode 13)
 
-Jonathan's follow-up from the same in-car test: there was no way
+the user's follow-up from the same in-car test: there was no way
 to hang up Muse voice mode from Android Auto. The microphone
 button started a session, but pressing it again did nothing —
 the only hang-up paths were the Stop / "Hang up" custom action
@@ -844,7 +837,7 @@ documentation and "Muse voice mode" rename are unchanged):
   hang up".
 
 Screen-off / locked operation (folded into this same release —
-Jonathan's second report from the same test, 2026-11-01
+the user's second report from the same test, 2026-11-01
 ~19:47 EST, and his layer diagnosis was right):
 
 - **Confirmed layer**: the Android Auto media/custom buttons DO
@@ -893,21 +886,10 @@ name, `WakeActivity` / `requestDismissKeyguard`, and zero
 occurrences of "Muse voice line". The wake/lock behavior is
 verified by end-to-end code-path inspection (callback ->
 SessionControl -> WakeActivity -> keyguard dismissal ->
-hunt); on-device screen-off proof is Jonathan's next in-car
+hunt); on-device screen-off proof is the user's next in-car
 test.
 APK: `Muse-Android-Auto-2.5.2.apk`, 738,775 B, SHA-256
 `eece215cadd2b90d90e870ad9c7e62efdfbd86fcff873bff6288bb821a75197f`.
-
-## v2.5.6 (2026-11-21) — unique Muse app icon
-
-Icon-only release (versionCode 17). Launcher icon is now this app's own
-from the approved unique Muse app icon set (`~/workspace/muse-app-logos/`):
-original Muse blue M on a light tile plus a green steering-wheel badge,
-superseding the 2026-11-01 all-same-icon rule. Legacy mipmaps + round +
-adaptive icon (background #F0F2F5, foreground at 76% centred). Verified:
-icon extracted from the built APK matches the approved art; apksigner
-verify passed. APK: Muse-Android-Auto-2.5.6.apk, SHA-256 `243b992bccd6e1871aa341d0135206dea8cafc538ae61134afa5bc2d7887c7b4`.
-Not installed by this handling; ready to install.
 
 ## v2.5.8 (2026-12-11) — stateless mic toggle, no stored state
 
@@ -952,6 +934,52 @@ androidx library internals). APK: `Muse-Android-Auto-2.5.8.apk`,
 `d346438a3f25b360126d55cae1f2295d601fe86891af37d97ddfb1d86dc11d40`.
 Not installed by this handling; on-device verification is
 Jonathan's next in-car (or test-panel) toggle.
+
+## v2.5.6 (2026-11-21) — unique Muse app icon
+
+Icon-only release (versionCode 17). Launcher icon is now this app's own
+from the approved unique Muse app icon set (`<workspace>/muse-app-logos/`):
+original Muse blue M on a light tile plus a green steering-wheel badge,
+superseding the 2026-11-01 all-same-icon rule. Legacy mipmaps + round +
+adaptive icon (background #F0F2F5, foreground at 76% centred). Verified:
+icon extracted from the built APK matches the approved art; apksigner
+verify passed. APK: Muse-Android-Auto-2.5.6.apk, SHA-256 `243b992bccd6e1871aa341d0135206dea8cafc538ae61134afa5bc2d7887c7b4`.
+Not installed by this handling; ready to install.
+
+## v2.6.0 to v2.6.3 (2026-12-14): suite design, then every car button fixed
+
+v2.6.0 (versionCode 20) applied the shared Muse Android suite
+design system to the phone setup screen: suite color and style
+resources in `res/values/` and `res/values-night/`, light and
+dark following the system. The in-car surface stays the Android
+Auto media template, owned by the car host. Behavior,
+permissions, and signing were preserved.
+
+v2.6.3 (versionCode 23) restores and fixes every car button.
+An intermediate build had removed Mute, Hang up, and
+Play/Pause/Stop on a misread of a bug report; that removal was
+reverted and the underlying defects fixed instead:
+
+- Mute/Pause now works: the app declares
+  `MODIFY_AUDIO_SETTINGS`, without which
+  `AudioManager.setMicrophoneMute()` silently did nothing, and
+  mute/unmute also tap Muse's own in-call mute control.
+- The advertised custom action flips between Mute and Unmute
+  with live mic state, instead of always advertising Mute.
+- Hang up/Stop end-call detection uses the live
+  `hatch-voice-end-call-button` id and exact labels only.
+- If the accessibility service is not enabled, the app falls
+  back to opening Muse instead of a silent toast.
+
+Verified: installed on the Fold8 as v2.6.3, versionCode 23,
+read back on device; `aapt2 dump badging` shows package
+`com.jonathancruzate.metamuseandroidauto`, versionCode 23,
+versionName 2.6.3, with `MODIFY_AUDIO_SETTINGS` declared;
+apksigner certificate SHA-256 starts `314b8616`, the same
+certificate since v1, so it upgrades in place. In-car
+verification is still owed. APK:
+`Muse-Android-Auto-2.6.3.apk`, 804,658 B, SHA-256
+`3644c3b430c729afa1484cb27e55e9d1aa3d50b757b4f971a1811230f68cdfea`.
 
 ## Updates with Obtainium
 

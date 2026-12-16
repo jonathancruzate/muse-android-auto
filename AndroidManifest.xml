@@ -9,6 +9,10 @@
     </queries>
 
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- v2.6.3: AudioManager.setMicrophoneMute requires this;
+         without it car Mute/Pause silently did nothing
+         (dumpsys audio mic mute FromApi stayed false). -->
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <!-- v2.5.2: hold the screen on briefly during the wake
          trampoline (screen-off Talk / hang-up). -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
@@ -17,7 +21,8 @@
         android:label="Muse for Android Auto"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
-        android:allowBackup="false">
+        android:allowBackup="false"
+        android:theme="@style/SuiteTheme">
 
         <!-- Android Auto media app declaration -->
         <meta-data

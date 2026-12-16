@@ -33,12 +33,13 @@ public class MainActivity extends Activity {
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        int pad = (int) (20 * getResources().getDisplayMetrics().density);
+        root.setBackgroundColor(getColor(R.color.canvas));
+        int pad = dp(16);
         root.setPadding(pad, pad, pad, pad);
 
         TextView title = new TextView(this);
         title.setText("Muse for Android Auto");
-        title.setTextSize(24);
+        styleText(title, 22, R.color.foreground, true);
         root.addView(title);
 
         TextView body = new TextView(this);
@@ -49,7 +50,8 @@ public class MainActivity extends Activity {
                 + "to hang up and end the session.\n"
                 + "- Play / Pause = your microphone only, once a session is running: "
                 + "Play = mic live, Pause = mic muted. It does not start or end the session.\n"
-                + "- Mute button = the same mute as Pause, in one tap.\n"
+                + "- Mute / Unmute button = the same mute as Pause, in one tap; "
+                + "the label flips with your mic state.\n"
                 + "- Stop / Hang up = end the voice session.\n\n"
                 + "Eyes-free on the phone, once a session is armed (Talk or Play):\n"
                 + "hold Volume DOWN = mute - hold Volume UP = unmute - "
@@ -62,9 +64,11 @@ public class MainActivity extends Activity {
                 + "right after you unlock. No app can skip a secure lock; for fully hands-free "
                 + "starts, set Extend Unlock (Smart Lock) to keep the phone unlocked on your "
                 + "car's Bluetooth.\n");
-        body.setTextSize(15);
+        styleText(body, 14, R.color.foreground, false);
         root.addView(body);
 
+        root.addView(hairline());
+        root.addView(section("Setup"));
         root.addView(button("Enable accessibility service", new View.OnClickListener() {
             @Override public void onClick(View v) {
                 startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
@@ -82,7 +86,7 @@ public class MainActivity extends Activity {
                 + "Muse's avatar and this app will use it as its picture in Android Auto. "
                 + "If the media service is already running the new picture applies right away; "
                 + "otherwise it applies the next time the service starts.");
-        avatarText.setTextSize(15);
+        styleText(avatarText, 14, R.color.foreground, false);
         root.addView(avatarText);
 
         root.addView(button("Set your Muse avatar", new View.OnClickListener() {
@@ -107,13 +111,15 @@ public class MainActivity extends Activity {
             }
         }));
 
+        root.addView(hairline());
+        root.addView(section("Status"));
         status = new TextView(this);
-        status.setTextSize(15);
+        styleText(status, 13, R.color.muted, false);
         root.addView(status);
 
         TextView test = new TextView(this);
         test.setText("\nTest panel (same actions the car sends):");
-        test.setTextSize(15);
+        styleText(test, 13, R.color.muted, true);
         root.addView(test);
 
         root.addView(button("Talk to Muse / hang up (mic toggle)", new View.OnClickListener() {
@@ -134,7 +140,7 @@ public class MainActivity extends Activity {
         // can be screenshotted back to Muse (no logcat access from
         // Muse's side — this panel IS the crash report).
         crashView = new TextView(this);
-        crashView.setTextSize(11);
+        styleText(crashView, 12, R.color.muted, false);
         root.addView(crashView);
         root.addView(button("Clear crash log", new View.OnClickListener() {
             @Override public void onClick(View v) { CrashLog.clear(MainActivity.this); refreshStatus(); }
@@ -216,7 +222,44 @@ public class MainActivity extends Activity {
     private Button button(String label, View.OnClickListener onClick) {
         Button b = new Button(this);
         b.setText(label);
+        b.setAllCaps(false);
+        b.setTextSize(14);
+        b.setTextColor(getColor(R.color.foreground));
+        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+        bg.setColor(getColor(R.color.selected));
+        bg.setCornerRadius(dp(100));
+        b.setBackground(bg);
+        b.setMinHeight(dp(48));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(48));
+        lp.topMargin = dp(8);
+        b.setLayoutParams(lp);
         b.setOnClickListener(onClick);
         return b;
     }
+    // Muse Android suite design system (Dec 14, 2026): canvas, card,
+    // selected pill actions, hairline rows, 22sp title, 14sp body.
+    private int dp(int v) { return (int) (v * getResources().getDisplayMetrics().density + 0.5f); }
+    private void styleText(TextView t, int sp, int colorRes, boolean medium) {
+        t.setTextSize(sp);
+        t.setTextColor(getColor(colorRes));
+        if (medium) t.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
+    }
+    private android.view.View hairline() {
+        android.view.View v = new android.view.View(this);
+        v.setBackgroundColor(getColor(R.color.hairline));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, Math.max(1, dp(1)));
+        lp.topMargin = dp(16); lp.bottomMargin = dp(16);
+        v.setLayoutParams(lp);
+        return v;
+    }
+    private TextView section(String label) {
+        TextView t = new TextView(this);
+        t.setText(label);
+        styleText(t, 13, R.color.muted, true);
+        t.setPadding(0, dp(8), 0, dp(8));
+        return t;
+    }
+
 }

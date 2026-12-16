@@ -431,10 +431,19 @@ public class DriveAccessibilityService extends AccessibilityService {
     }
 
     private void endCallInner() {
+        // Any active window: the floating call controls can sit
+        // over another app, and the view ids below are
+        // Muse-specific, so searching a foreign root is safe.
         AccessibilityNodeInfo root = getRootInActiveWindow();
         if (root != null) {
-            // 1) view-id candidates (names from the REA DEX pass)
+            // 1) view-id candidates. v2.6.2: the live session
+            // markers (hatch-voice-end-call-button first) were
+            // missing here, so Hang up never tapped the actual
+            // end control even though session detection saw it;
+            // only stale REA-era ids were tried, then the
+            // Back/Home fallback left the floating session up.
             String[] ids = {
+                    "com.facebook.aura:id/hatch-voice-end-call-button",
                     "com.facebook.aura:id/end_voice_button",
                     "com.facebook.aura:id/end_call_button",
                     "com.facebook.aura:id/voice_end_call",
@@ -443,13 +452,21 @@ public class DriveAccessibilityService extends AccessibilityService {
                 List<AccessibilityNodeInfo> nodes = root.findAccessibilityNodeInfosByViewId(id);
                 if (nodes != null && !nodes.isEmpty() && clickNode(nodes.get(0))) return;
             }
-            // 2) text / content-description candidates
-            String[] labels = {"End call", "End voice call", "Hang up", "Leave call", "End"};
+            // 2) exact text / content-description candidates.
+            // Exact match only: findAccessibilityNodeInfosByText
+            // is a substring search, and clicking its first hit
+            // could land on "Mute voice call" or a container.
+            String[] labels = {"End voice call", "End call", "Hang up", "Leave call"};
             for (String label : labels) {
                 List<AccessibilityNodeInfo> nodes = root.findAccessibilityNodeInfosByText(label);
                 if (nodes != null) {
                     for (AccessibilityNodeInfo n : nodes) {
-                        if (clickNode(n)) return;
+                        CharSequence t = n.getText();
+                        CharSequence d = n.getContentDescription();
+                        if ((t != null && label.equalsIgnoreCase(t.toString()))
+                                || (d != null && label.equalsIgnoreCase(d.toString()))) {
+                            if (clickNode(n)) return;
+                        }
                     }
                 }
                 if (searchByDescription(root, label)) return;
@@ -460,6 +477,40 @@ public class DriveAccessibilityService extends AccessibilityService {
         handler.postDelayed(new Runnable() {
             @Override public void run() { performGlobalAction(GLOBAL_ACTION_HOME); }
         }, 600);
+    }
+
+    /** v2.6.2: tap Muse's own in-call mute/unmute control.
+     *  System mic mute alone did not reliably starve the
+     *  session, which is why car Mute/Pause read as dead.
+     *  Exact-label only, and only the control matching the
+     *  wanted direction is tapped, so this never toggles the
+     *  wrong way. Returns true when a tap landed. */
+    public boolean tapMuteControl(boolean wantMuted) {
+        try {
+            AccessibilityNodeInfo root = museRoot();
+            if (root == null) return false;
+            String[] labels = wantMuted
+                    ? new String[]{"Mute voice call", "Mute"}
+                    : new String[]{"Unmute voice call", "Unmute"};
+            for (String label : labels) {
+                List<AccessibilityNodeInfo> nodes = root.findAccessibilityNodeInfosByText(label);
+                if (nodes != null) {
+                    for (AccessibilityNodeInfo n : nodes) {
+                        CharSequence tx = n.getText();
+                        CharSequence d = n.getContentDescription();
+                        if ((tx != null && label.equalsIgnoreCase(tx.toString()))
+                                || (d != null && label.equalsIgnoreCase(d.toString()))) {
+                            if (clickNode(n)) return true;
+                        }
+                    }
+                }
+                if (searchByDescription(root, label)) return true;
+            }
+            return false;
+        } catch (Throwable t) {
+            CrashLog.record(this, "tapMuteControl", t);
+            return false;
+        }
     }
 
     private boolean searchByDescription(AccessibilityNodeInfo node, String label) {

@@ -164,9 +164,15 @@ public final class SessionControl {
                 // too (the service's scheduler is single-flight).
                 a11y.beginToggleHunt();
             } else {
+                // v2.6.2: accessibility service off (the Fold8
+                // state found Dec 14, 2026) used to make every
+                // button except a toast dead. At minimum open
+                // Muse via ACTION_ASSIST so the mic button still
+                // lands the driver in the app.
+                DriveActions.startClaudeAssist(ctx);
                 try {
                     Toast.makeText(ctx,
-                            "Muse Voice Mode toggle needs the Muse for Android Auto accessibility service enabled",
+                            "Enable the Muse for Android Auto accessibility service for hands-free start and hang up",
                             Toast.LENGTH_LONG).show();
                 } catch (Throwable ignored) {}
             }
@@ -175,6 +181,14 @@ public final class SessionControl {
 
     public static void mute(Context ctx) {
         try {
+            // v2.6.2: system mic mute alone did not reliably
+            // starve the Muse session (its capture path is not
+            // a plain VoIP call), so the car Mute/Pause buttons
+            // read as dead. Tap Muse's own in-call mute control
+            // too when a session is live; system mute stays as
+            // the second layer.
+            DriveAccessibilityService a11y = DriveAccessibilityService.instance;
+            if (a11y != null) a11y.tapMuteControl(true);
             Mic.set(ctx, true);
             buzz(ctx, 350);
             DriveMediaService svc = DriveMediaService.active;
@@ -186,6 +200,10 @@ public final class SessionControl {
         try {
             // v2.5.8: unmute no longer writes a session belief —
             // SessionState.armed is observation-derived only.
+            // v2.6.2: clear Muse's in-call mute as well as the
+            // system mute (see mute()).
+            DriveAccessibilityService a11y = DriveAccessibilityService.instance;
+            if (a11y != null) a11y.tapMuteControl(false);
             Mic.set(ctx, false);
             buzz(ctx, 80);
             DriveMediaService svc = DriveMediaService.active;
@@ -231,8 +249,11 @@ public final class SessionControl {
             if (a11y != null) {
                 a11y.endCall();
             } else {
-                // A Toast from a service/receiver context can itself
-                // throw on some builds; it is cosmetic, never fatal.
+                // v2.6.2: no accessibility service means no end
+                // tap is possible; open Muse so the driver can
+                // end it on the phone instead of silently
+                // pretending the session ended.
+                DriveActions.startClaudeAssist(ctx);
                 try {
                     Toast.makeText(ctx,
                             "Hang up needs the Muse for Android Auto accessibility service enabled",

@@ -48,16 +48,29 @@ import java.util.List;
  *               (WakeActivity) — with a secure lock screen the
  *               driver still has to authenticate at Android's
  *               own prompt; no app can skip that.
- *    Play     = mic live   (system mic unmute; silent loop playing)
- *    Pause    = mic muted  (system mic mute; the session stays up)
- *    Mute button (custom action "Mute", ic_lock_silent_mode)
- *             = the same mic mute as Pause, in one tap — it mutes
- *               YOUR microphone, not Muse's speaker.
+ *    Play     = mic live   (system mic unmute + Muse in-call
+ *               unmute tap when a session is live)
+ *    Pause    = mic muted  (system mic mute + Muse in-call
+ *               mute tap; the session stays up)
+ *    Mute/Unmute button (custom action, label follows the
+ *               live mic state) = the same mute as Pause, in
+ *               one tap. v2.6.2: the advertised action flips
+ *               between Mute and Unmute; before that only Mute
+ *               was advertised, so a second press re-muted and
+ *               the button read as dead, with no car-side way
+ *               back to live except Play.
  *    Stop / custom action "Hang up"
  *             = end the session (accessibility end-call tap).
  *
  *  Play/Pause never start a session: they only mute/unmute the mic
  *  (onPlay also fires when the "Muse Voice Mode" item is tapped).
+ *
+ *  v2.6.1 removed every non-mic button on a misread of
+ *  Jonathan's Dec 14, 2026 bug report ("the only function
+ *  button is the microphone button" meant only the mic
+ *  WORKED). v2.6.2 restores all buttons and fixes why they
+ *  did not function; see SessionControl and
+ *  DriveAccessibilityService.
  *
  *  v2: NO MacroDroid anywhere in the path. All session control is
  *  in-app (SessionControl / Mic / DriveAccessibilityService) —
@@ -360,12 +373,19 @@ public class DriveMediaService extends MediaBrowserServiceCompat {
     }
 
     private void updateStateInner(int state) {
+        // v2.6.2: all car buttons advertised again. The mute
+        // custom action flips with the live mic state so the
+        // car always offers the opposite of the current state
+        // (Mute when live, Unmute when muted); a static Mute
+        // action re-muted on every press and read as broken.
+        boolean muted = Mic.isMuted(this);
         PlaybackStateCompat.Builder b = new PlaybackStateCompat.Builder()
                 .setActions(PlaybackStateCompat.ACTION_PLAY | PlaybackStateCompat.ACTION_PAUSE
                         | PlaybackStateCompat.ACTION_PLAY_PAUSE | PlaybackStateCompat.ACTION_STOP)
                 .addCustomAction(DriveActions.ACTION_TALK, "Talk to Muse",
                         android.R.drawable.ic_btn_speak_now)
-                .addCustomAction(DriveActions.ACTION_MUTE, "Mute",
+                .addCustomAction(muted ? DriveActions.ACTION_UNMUTE : DriveActions.ACTION_MUTE,
+                        muted ? "Unmute" : "Mute",
                         android.R.drawable.ic_lock_silent_mode)
                 .addCustomAction(DriveActions.ACTION_END, "Hang up",
                         android.R.drawable.ic_menu_close_clear_cancel)
