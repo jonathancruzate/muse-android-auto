@@ -2,8 +2,9 @@
 
 Muse for Android Auto is the Android Auto media app that gives
 the user eyes-free controls for a Muse voice session while driving:
-its playback buttons are repurposed as the voice session's controls
-(mic button starts/hangs up, Play/Pause mute and unmute his mic).
+its car buttons are the microphone button (voice toggle,
+starts/hangs up), Play/Pause (mic live/muted), Mute/Unmute,
+and Stop/Hang up.
 Project: `<workspace>/muse-android-auto/` (app in `auto-app/`;
 repo `jonathancruzate/muse-android-auto`). The deep record is
 `auto-app/README.md` — a recreation-grade changelog per release.
@@ -43,7 +44,9 @@ are the same document — update both in the same handling, always.
   Voice Mode"** (capital V, capital M) since v2.5.3.
 - **Version source of truth:** `VERSION_CODE` / `VERSION_NAME` at
   the top of `auto-app/build.sh`, mirrored in the header of
-  `auto-app/README.md`. Current: **v2.5.5, versionCode 16** (built
+  `auto-app/README.md`. Current: **v2.6.3, versionCode 23** (built
+  2026-12-14) — the mic toggle is stateless (see the toggle
+  guardrail below). Album art remains dynamic as of v2.5.5 (built
   2026-11-04) — album art is DYNAMIC (any user's own Muse avatar;
   see the guardrail below). It supersedes v2.5.4 (hardcoded one
   avatar, local-only, never pushed) and v2.5.3 (which had bundled
@@ -71,26 +74,18 @@ are the same document — update both in the same handling, always.
     Muse's voice button (view-id candidates incl.
     `hatch_voice_button`, then text/description; retries ~7 s).
     Session live → hang up (same end-call path as Stop).
-  - **Play / Pause = his microphone only** (once a session runs):
-    Play = `AudioManager.setMicrophoneMute(false)`, Pause =
-    `setMicrophoneMute(true)`. They never start or end a session.
-  - **Mute button** (custom action "Mute") = the same mic mute as
-    Pause in one tap. It mutes HIS mic, never Muse's speaker.
-  - **Stop / custom action "Hang up"** = end the session: the
-    accessibility service's end-call hunt (view-id candidates
-    incl. `end_voice_button`, then text/description), fallback
-    Back → Home.
+- **All car buttons work (v2.6.3):** v2.6.3 (code 23, Dec 14, 2026) restores and fixes every car button. v2.6.1 had removed Mute, Hang up, and Play/Pause/Stop on a misread of the user's bug report ("the only function button is the microphone button" meant only the mic WORKED; his correction 3:57 AM EST: "it's a bug we have to fix for Android auto, fix the other buttons"). Root causes found and fixed: (1) Mute/Pause called AudioManager.setMicrophoneMute without the MODIFY_AUDIO_SETTINGS permission, so it silently did nothing (proven on Fold8: dumpsys audio mic mute FromApi stayed false; after adding the permission, FromApi true on mute, false on unmute); mute/unmute also tap Muse's own in-call mute control now. (2) Only a static Mute custom action was advertised, never Unmute, so repeat presses re-muted and read as dead; the advertised action now flips Mute/Unmute with live mic state. (3) Hang up/Stop end-call hunt missed the live hatch-voice-end-call-button id and clicked first substring label matches; ids fixed, exact labels only. (4) DriveAccessibilityService was not enabled/bound on the Fold8 at all, killing hang-up tap, toggle hunt, and volume keys; enabled via settings append Dec 14, 2026 and verified bound, and the app now falls back to opening Muse when the service is off instead of a silent toast. Installed Fold8 v2.6.3/23 read-back verified. In-car verification still owed. Source upstream and GitHub release still owed.
 - `DriveAccessibilityService` — does the voice-button and end-call
   taps, and filters volume keys **only while a session is armed**:
   hold Vol DOWN = mute, hold Vol UP = unmute, hold BOTH = hang up.
   Short presses still change volume. Needs a one-time enable in
   Android Settings (per package — see install lane).
-- `SessionState` — the armed flag is persisted to
-  SharedPreferences `muse_drive_session` on every change and
-  restored at startup by the service, accessibility service, and
-  MainActivity, so the mic toggle stays truthful across process
-  restarts.
-- `WakeActivity` (v2.5.2) — screen-off trampoline: Talk/Hang up
+- `SessionState` — in-memory only (v2.5.8): `armed` is the
+  volume-key gate, observation-derived by the accessibility
+  service from the live Muse window, never persisted. The mic
+  toggle stores and consults nothing; its direction is decided
+  from the live Muse window at press time.
+- `WakeActivity` (v2.5.2) — screen-off trampoline: Talk/Hang up/Toggle
   check `screenReady()` first; if the screen is off or locked,
   a wake lock + this `showWhenLocked`/`turnScreenOn` activity
   runs `requestDismissKeyguard`, and only after dismissal do
@@ -122,8 +117,10 @@ are the same document — update both in the same handling, always.
 
 - Build: `cd <workspace>/muse-android-auto/auto-app && ./build.sh`.
   Raw javac/d8/aapt2 flow, **no Gradle, no emulator**. Toolchain:
-  the meta-muse-widget SDK used read-only (build-tools 35.0.0,
-  platform android-35) + Temurin JDK 21 from the local-rea tools.
+  the leftover SDK at <workspace>/meta-muse-widget/tools/sdk used
+  read-only (build-tools 35.0.0, platform android-35; the app
+  project itself moved to <workspace>/muse-widget) + Temurin
+  JDK 21 from the local-rea tools.
   minSdk 29, targetSdk 35. Output:
   `Muse-Android-Auto-<version>.apk`, signed and apksigner-verified
   by the script. (v2.1.0 was also built on the VPS at
@@ -214,6 +211,25 @@ are the same document — update both in the same handling, always.
 - Any change to session controls, macros, or the build: this
   skill + the README changelog get updated in the same handling.
 
+### GitHub release (browser lane)
+
+**Releases are cut in the GitHub web UI** (proven 2026-12-11,
+v2.5.8): the GitHub connector's catalog has no
+create-release tool (release lookups only), so the connector
+cannot cut one. Procedure: open
+`https://github.com/jonathancruzate/muse-android-auto/releases/new` signed in
+as jonathancruzate → tag `v<VERSION_NAME>` (create on publish,
+target `main`) → title "Muse for Android Auto <VERSION_NAME>" → release
+notes summarizing the change → upload the built APK as the
+release asset → Publish release, set as Latest (not draft, not
+prerelease). Verify by read-back: the connector's
+`get_latest_release` shows the new tag and title, and the
+published release page shows the asset at the built APK's size.
+Obtainium tracks these releases, so a version without a release
+never reaches the phone's updater. Before 2026-12-11 the
+releases were cut by hand; the browser lane is the standing
+procedure since the user's order that night.
+
 ## Guardrails / regression rules
 
 - **Album art in this app is the CURRENT USER'S Muse avatar,
@@ -244,10 +260,14 @@ are the same document — update both in the same handling, always.
   v2.3.1 shipped theories on top of an unproven diagnosis; the
   CrashLog trace settled it in minutes. Evidence first: CrashLog
   screenshot or it didn't happen.
-- **The mic toggle state must stay persisted** (`muse_drive_session`).
-  An in-process-only `armed` flag regresses the v2.5.2 fix: after
-  a restart, the next mic press would re-start a session instead
-  of hanging up.
+- **The mic toggle must stay stateless** (v2.5.8, the user's
+  order 2026-12-11): never persist a toggle-direction flag (the
+  pre-v2.5.8 `muse_drive_session` persistence is retired). The
+  v2.5.2 restart concern it once served is now handled by
+  deciding from the live Muse window at press time, which no
+  restart can invert. `SessionState.armed` is only the
+  volume-key gate and must stay observation-derived and
+  unpersisted.
 - **Secure lock screen limit, stated plainly:** with a PIN /
   pattern / password / biometric lock, a screen-off mic press
   wakes the phone and shows Android's unlock prompt; the tap
@@ -281,3 +301,19 @@ are the same document — update both in the same handling, always.
 - `macros/` — the four MacroDroid macros + `build_macros.py`
   generator (fallback lane; re-import after package renames).
 - `hidden_files/` — per-release briefs and execution logs.
+
+## Design: Muse Android suite design system (Dec 14, 2026)
+
+This app follows the shared suite spec at
+`<workspace>/android-suite-design/DESIGN-SYSTEM.md` (derived from
+`local-muse-spaces-apps`): canvas `#F3F3F1` / `#000000`, card
+`#FFFFFF` / `#1C1C1E`, selected fill `#E7E7EA` / `#3A3A3C`, primary
+text `#1B1B1B` / `#F2F2F7`, muted `#6E6E73` / `#98989F`, hairline
+`#E3E3E0` / `#2C2C2E`, urgent `#D93025` / `#FF453A`, accent is the
+near-black / near-white pill. Cards 20dp radius (28dp large detail),
+pill actions, flat hairline rows, 16dp screen padding, title 22sp
+medium, row name 16sp medium, body 14sp, muted 13sp, same-line
+same-height controls, text fits its element, one control per
+function, no decision-narrating notes. Light and dark both follow
+the system. UI only: behavior, permissions, and signing preserved.
+Platform override: the in-car surface is the Android Auto media template, owned by the car host; suite tokens and geometry apply to the phone setup screen only. Suite redesign landed in v2.6.0 (code 20).
