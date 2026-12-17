@@ -1,4 +1,4 @@
-# Muse for Android Auto: Android Auto media app (v2.6.3, built 2026-12-14)
+# Muse for Android Auto: Android Auto media app (v2.6.4, built 2026-12-17)
 
 > **Renamed in v2.2.2:** the app's display name is now **Muse for
 > Android Auto** (the user's order, 2026-10-31). It was formerly

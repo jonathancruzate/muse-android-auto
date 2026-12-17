@@ -44,8 +44,8 @@ are the same document — update both in the same handling, always.
   Voice Mode"** (capital V, capital M) since v2.5.3.
 - **Version source of truth:** `VERSION_CODE` / `VERSION_NAME` at
   the top of `auto-app/build.sh`, mirrored in the header of
-  `auto-app/README.md`. Current: **v2.6.3, versionCode 23** (built
-  2026-12-14) — the mic toggle is stateless (see the toggle
+  `auto-app/README.md`. Current: **v2.6.4, versionCode 24** (built
+  2026-12-17) — the mic toggle is stateless (see the toggle
   guardrail below). Album art remains dynamic as of v2.5.5 (built
   2026-11-04) — album art is DYNAMIC (any user's own Muse avatar;
   see the guardrail below). It supersedes v2.5.4 (hardcoded one
@@ -74,6 +74,7 @@ are the same document — update both in the same handling, always.
     Muse's voice button (view-id candidates incl.
     `hatch_voice_button`, then text/description; retries ~7 s).
     Session live → hang up (same end-call path as Stop).
+- **Samsung header row (v2.6.4, versionCode 24, Dec 17, 2026):** Jonathan's suite fix order. Phone MainActivity lone 22sp title became the suite header row: title left, refresh icon button right (44dp, re-reads status and crash log), scrolling with content. No pill nav exists; car screens use platform templates and are exempt. APK 804,738 bytes, SHA-256 `5947e209fdfff72f57e4bd94f9bded991d4387333f0af2908eb6665693a43e35`. Installed on the Fold8, read back 2.6.4/24, lastUpdateTime 2026-12-17 03:07:19.
 - **All car buttons work (v2.6.3):** v2.6.3 (code 23, Dec 14, 2026) restores and fixes every car button. v2.6.1 had removed Mute, Hang up, and Play/Pause/Stop on a misread of the user's bug report ("the only function button is the microphone button" meant only the mic WORKED; his correction 3:57 AM EST: "it's a bug we have to fix for Android auto, fix the other buttons"). Root causes found and fixed: (1) Mute/Pause called AudioManager.setMicrophoneMute without the MODIFY_AUDIO_SETTINGS permission, so it silently did nothing (proven on Fold8: dumpsys audio mic mute FromApi stayed false; after adding the permission, FromApi true on mute, false on unmute); mute/unmute also tap Muse's own in-call mute control now. (2) Only a static Mute custom action was advertised, never Unmute, so repeat presses re-muted and read as dead; the advertised action now flips Mute/Unmute with live mic state. (3) Hang up/Stop end-call hunt missed the live hatch-voice-end-call-button id and clicked first substring label matches; ids fixed, exact labels only. (4) DriveAccessibilityService was not enabled/bound on the Fold8 at all, killing hang-up tap, toggle hunt, and volume keys; enabled via settings append Dec 14, 2026 and verified bound, and the app now falls back to opening Muse when the service is off instead of a silent toast. Installed Fold8 v2.6.3/23 read-back verified. In-car verification still owed. Source pushed to GitHub Dec 16, 2026 (commit 0025fd6, read back matching local); released Dec 16, 2026 as [v2.6.3](https://github.com/jonathancruzate/muse-android-auto/releases/tag/v2.6.3), Latest, asset Muse-Android-Auto-2.6.3.apk, 804,658 bytes, SHA-256 3644c3b430c729afa1484cb27e55e9d1aa3d50b757b4f971a1811230f68cdfea, verified by connector get_latest_release read-back (tag v2.6.3, title Muse for Android Auto 2.6.3, published 3:11 PM ET).
 - `DriveAccessibilityService` — does the voice-button and end-call
   taps, and filters volume keys **only while a session is armed**:

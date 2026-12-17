@@ -37,10 +37,7 @@ public class MainActivity extends Activity {
         int pad = dp(16);
         root.setPadding(pad, pad, pad, pad);
 
-        TextView title = new TextView(this);
-        title.setText("Muse for Android Auto");
-        styleText(title, 22, R.color.foreground, true);
-        root.addView(title);
+        root.addView(buildHeader("Muse for Android Auto"));
 
         TextView body = new TextView(this);
         body.setText("\nIn the car: open Android Auto, pick Muse for Android Auto as the media source, "
@@ -217,6 +214,40 @@ public class MainActivity extends Activity {
         } catch (Exception e) {
             return false;
         }
+    }
+
+    /** Header row (suite spec, Samsung form, Jonathan's correction
+     *  2026-12-16): title left at 22sp medium, real action icons
+     *  right on the same line, 44dp, scrolling with content. The
+     *  spaces no-title rule does not carry to native apps, which
+     *  have no Muse app bar. Refresh re-reads live status. */
+    private View buildHeader(String titleText) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        TextView title = new TextView(this);
+        title.setText(titleText);
+        styleText(title, 22, R.color.foreground, true);
+        row.addView(title, new LinearLayout.LayoutParams(0,
+                LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        android.widget.ImageButton refreshBtn =
+                new android.widget.ImageButton(this);
+        android.graphics.drawable.Drawable icon = getDrawable(
+                R.drawable.ic_header_refresh);
+        if (icon != null) {
+            icon = icon.mutate();
+            icon.setTint(getColor(R.color.foreground));
+            refreshBtn.setImageDrawable(icon);
+        }
+        refreshBtn.setBackgroundColor(android.graphics.Color.TRANSPARENT);
+        refreshBtn.setContentDescription("Refresh status");
+        int s = dp(44);
+        refreshBtn.setLayoutParams(new LinearLayout.LayoutParams(s, s));
+        refreshBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { refreshStatus(); }
+        });
+        row.addView(refreshBtn);
+        return row;
     }
 
     private Button button(String label, View.OnClickListener onClick) {
