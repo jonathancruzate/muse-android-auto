@@ -987,3 +987,9 @@ Latest, verified by connector get_latest_release read-back
 ## Updates with Obtainium
 
 Or add this repo in [Obtainium](https://github.com/ImranR98/Obtainium): it tracks the GitHub releases and keeps the app updated automatically. It works really well.
+
+## Install it with Muse
+
+Just give this prompt to your Muse:
+
+> "Install Muse for Android Auto from https://github.com/jonathancruzate/muse-android-auto, read the README, install it, set it up for me, and show me how to use it."
