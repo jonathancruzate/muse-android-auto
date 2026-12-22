@@ -61,6 +61,10 @@ public class DriveAccessibilityService extends AccessibilityService {
     protected void onServiceConnected() {
         instance = this;
         CrashLog.install(this);
+        // v2.7.0: warm the optional Shizuku UserService binding
+        // off-thread so a boosted tap fallback inside a hunt does
+        // not pay bind latency. No-op without the boost.
+        ShizukuBoost.prewarm(this);
         // v2.5.8: nothing to restore — there is no persisted
         // session flag anymore. SessionState.armed starts false
         // and is re-derived from the next Muse window observation.
@@ -472,10 +476,20 @@ public class DriveAccessibilityService extends AccessibilityService {
                 if (searchByDescription(root, label)) return;
             }
         }
-        // 3) fallback chain (was the END macro's chain)
-        performGlobalAction(GLOBAL_ACTION_BACK);
+        // 3) fallback chain (was the END macro's chain). v2.7.0:
+        // prefer shell key injection when the optional Shizuku
+        // boost is on, fall back to the accessibility global
+        // actions on any boost failure. Same chain either way.
+        if (ShizukuBoost.key(this, "back") != null) {
+            performGlobalAction(GLOBAL_ACTION_BACK);
+        }
         handler.postDelayed(new Runnable() {
-            @Override public void run() { performGlobalAction(GLOBAL_ACTION_HOME); }
+            @Override public void run() {
+                if (ShizukuBoost.key(DriveAccessibilityService.this,
+                        "home") != null) {
+                    performGlobalAction(GLOBAL_ACTION_HOME);
+                }
+            }
         }, 600);
     }
 
@@ -535,10 +549,25 @@ public class DriveAccessibilityService extends AccessibilityService {
         try {
             AccessibilityNodeInfo n = node;
             while (n != null) {
-                if (n.isClickable()) {
-                    return n.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+                if (n.isClickable()
+                        && n.performAction(
+                                AccessibilityNodeInfo.ACTION_CLICK)) {
+                    return true;
                 }
                 n = n.getParent();
+            }
+            // v2.7.0 optional Shizuku boost: no clickable ancestor
+            // accepted the click (or none exists, the React Native
+            // touchable case). When the boost is on, inject a real
+            // tap at the node's on-screen center instead. When it
+            // is off, or injection fails, this returns false and
+            // the hunt retries exactly as before v2.7.0.
+            android.graphics.Rect bounds = new android.graphics.Rect();
+            node.getBoundsInScreen(bounds);
+            if (bounds.width() > 0 && bounds.height() > 0
+                    && ShizukuBoost.tapPx(this, bounds.centerX(),
+                            bounds.centerY()) == null) {
+                return true;
             }
             return false;
         } catch (Throwable t) {

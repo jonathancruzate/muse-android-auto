@@ -23,6 +23,9 @@ public class MainActivity extends Activity {
 
     private TextView status;
     private TextView crashView;
+    private TextView boostStatus;
+    private Button boostRequestBtn;
+    private Button boostEnableBtn;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -54,7 +57,7 @@ public class MainActivity extends Activity {
                 + "hold Volume DOWN = mute - hold Volume UP = unmute - "
                 + "hold BOTH volume buttons = hang up.\n\n"
                 + "One-time setup:\n"
-                + "1. Enable the Muse for Android Auto accessibility service (hang-up tap + volume keys).\n"
+                + "1. Enable the Muse for Android Auto accessibility service (hang-up tap + volume keys). With the optional Shizuku boost granted below, one tap does this step for you.\n"
                 + "2. Android Auto > Developer settings > Unknown sources ON.\n"
                 + "3. Screen off is OK: Talk wakes the phone first. If your lock screen is secure "
                 + "(fingerprint / PIN), Android shows its unlock prompt and the session starts "
@@ -71,6 +74,72 @@ public class MainActivity extends Activity {
                 startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
             }
         }));
+
+        // v2.7.0 optional Shizuku boost (suite pattern: Device
+        // Assistance v1.57.0). Quiet when Shizuku is absent: one
+        // status line, no prompt, no nag, and every feature above
+        // works without it. Installed and running but ungranted
+        // shows a single request button; the grant itself happens
+        // inside Shizuku, this app never grants itself. Granted
+        // adds the one-tap accessibility enable, the setup step a
+        // normal app cannot do for itself.
+        root.addView(section("Shizuku boost (optional)"));
+        TextView boostText = new TextView(this);
+        boostText.setText("Optional. With Shizuku installed, running, "
+                + "and granted to this app, setup gets a one-tap "
+                + "accessibility enable and session taps get a "
+                + "shell-injection fallback when a node click fails. "
+                + "The car surface does not use it, and nothing here "
+                + "needs it.");
+        styleText(boostText, 14, R.color.foreground, false);
+        root.addView(boostText);
+        boostStatus = new TextView(this);
+        styleText(boostStatus, 13, R.color.muted, false);
+        root.addView(boostStatus);
+        boostRequestBtn = button("Request Shizuku access",
+                new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                String err = ShizukuBoost.requestPermission(
+                        MainActivity.this);
+                Toast.makeText(MainActivity.this,
+                        err == null
+                                ? "Approve this app inside Shizuku"
+                                : "Shizuku request: " + err,
+                        Toast.LENGTH_LONG).show();
+                refreshStatus();
+            }
+        });
+        root.addView(boostRequestBtn);
+        boostEnableBtn = button(
+                "Enable accessibility service with Boost",
+                new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                // Binder call off the UI thread; verify by reading
+                // the setting back in-process before claiming it.
+                new Thread(new Runnable() {
+                    @Override public void run() {
+                        final String err = ShizukuBoost
+                                .enableOwnAccessibility(
+                                        MainActivity.this);
+                        final boolean on = err == null
+                                && isA11yEnabled();
+                        runOnUiThread(new Runnable() {
+                            @Override public void run() {
+                                Toast.makeText(MainActivity.this,
+                                        on ? "Accessibility service enabled"
+                                           : "Boost enable failed: "
+                                                   + (err == null
+                                                           ? "read-back missing"
+                                                           : err),
+                                        Toast.LENGTH_LONG).show();
+                                refreshStatus();
+                            }
+                        });
+                    }
+                }, "shizuku-boost-enable-a11y").start();
+            }
+        });
+        root.addView(boostEnableBtn);
 
         // v2.5.5: DYNAMIC avatar art. The picture Android Auto shows
         // for this app is YOUR Muse's avatar — pick an image of it
@@ -185,6 +254,28 @@ public class MainActivity extends Activity {
     }
 
     private void refreshStatus() {
+        // v2.7.0 boost section: status always, buttons only in
+        // the state where they can do something. Absent Shizuku
+        // shows neither button, ever.
+        try {
+            if (boostStatus != null) {
+                ShizukuBoost.State bs = ShizukuBoost.state(this);
+                boostStatus.setText("\n" + ShizukuBoost.uiState(this));
+                if (boostRequestBtn != null) {
+                    boostRequestBtn.setVisibility(
+                            bs.installed && bs.running && !bs.granted
+                                    ? View.VISIBLE : View.GONE);
+                }
+                if (boostEnableBtn != null) {
+                    boostEnableBtn.setVisibility(
+                            bs.boostOn() && !isA11yEnabled()
+                                    ? View.VISIBLE : View.GONE);
+                }
+                if (bs.boostOn()) ShizukuBoost.prewarm(this);
+            }
+        } catch (Throwable t) {
+            CrashLog.record(this, "refreshBoost", t);
+        }
         if (status == null) return;
         try {
             boolean a11y = DriveAccessibilityService.instance != null || isA11yEnabled();
@@ -192,6 +283,7 @@ public class MainActivity extends Activity {
                     + " - mic " + (Mic.isMuted(this) ? "MUTED" : "live")
                     + " - session " + (SessionState.armed ? "armed" : "not armed")
                     + " - avatar " + (MuseAvatar.hasCustom(this) ? "yours (custom)" : "generic")
+                    + " - boost " + (ShizukuBoost.boostOn(this) ? "ON" : "off")
                     + (DriveMediaService.initFailed ? " - media service INIT FAILED" : ""));
         } catch (Throwable t) {
             CrashLog.record(this, "refreshStatus", t);

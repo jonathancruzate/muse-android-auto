@@ -13,8 +13,8 @@ BT="$SDK/build-tools/35.0.0"
 ANDROID_JAR="$SDK/platforms/android-35/android.jar"
 KS="keystore/musedrive.keystore"
 KS_PASS_FILE="keystore/keystore-password.txt"
-VERSION_CODE=24
-VERSION_NAME="2.6.4"
+VERSION_CODE=25
+VERSION_NAME="2.7.0"
 
 # --- v2.5.5: DYNAMIC album art -------------------------------------
 # The source tree bundles ONLY a generic, non-person placeholder as
@@ -156,8 +156,49 @@ for jar in build/libsjar/*-classes.jar; do
   n=$(unzip -l "$jar" | grep -c '\.class' || true)
   if [ "$n" -eq 0 ]; then echo "FATAL: $jar contains 0 .class files — refusing to build"; exit 1; fi
 done
-CP_LIBS=$(ls build/libsjar/*-classes.jar libs/annotation-*.jar libs/collection-*.jar libs/lifecycle-common-*.jar libs/core-common-*.jar libs/concurrent-futures-*.jar | tr '\n' ':')
-DEX_LIBS=$(ls build/libsjar/*-classes.jar libs/collection-*.jar libs/lifecycle-common-*.jar libs/core-common-*.jar libs/concurrent-futures-*.jar)
+# v2.7.0 optional Shizuku boost: vendored official
+# dev.rikka.shizuku 13.1.5 artifacts (Maven Central), house
+# pattern from Device Assistance v1.57.0: AAR+POM in libs-src/,
+# extracted classes.jar in libs/ (local-only build input, like
+# the keystore). No AndroidX added (annotation only, already
+# vendored above). A clean checkout fetches the AARs from Maven
+# Central and verifies them against the pinned SHA-256 below
+# before extracting; a hash mismatch fails the build.
+# AAR SHA-256: api 4def9bde498ef8626614c2fc5db9af4749c86f16f6c33e3f5658d35e70bab59b,
+# provider b0f18cd9812464ec171c53cac93a819fe411718a3965c311f01eb4de265381b3,
+# aidl 33fe7191cdd69fcb66d649264f3b0c47acb2f3d6343afc05b98dbbff6f221963,
+# shared 4659642c9339be0a26e9c65bb8648f7ad6d8f4a465f557993ccbc78802381635.
+# Extracted jar SHA-256: api 4315fcd853f487321548be5a997749fe43105fa29aaaa6f6e7a8cdc958a38357,
+# provider 35aee86b938cb8d06b315c9d73c30f41ec7cfdc10009a5de83733bc5c4db5051,
+# aidl 584945c98f21b0c4e3ccdb74b51528f89852174c30bb2a4786c43a8ca456e496,
+# shared 8557b8c715d374f8da18e148ca5b971d1c7435e91447e6d4f7664403c7328760.
+mkdir -p libs-src
+fetch_shizuku() { # $1 = artifact, $2 = pinned AAR sha256
+  if [ ! -f "libs-src/shizuku-$1-13.1.5.aar" ]; then
+    curl -sL --max-time 60 -o "libs-src/shizuku-$1-13.1.5.aar" \
+      "https://repo1.maven.org/maven2/dev/rikka/shizuku/$1/13.1.5/$1-13.1.5.aar"
+    curl -sL --max-time 60 -o "libs-src/shizuku-$1-13.1.5.pom" \
+      "https://repo1.maven.org/maven2/dev/rikka/shizuku/$1/13.1.5/$1-13.1.5.pom" || true
+  fi
+  actual=$(sha256sum "libs-src/shizuku-$1-13.1.5.aar" | cut -d' ' -f1)
+  if [ "$actual" != "$2" ]; then
+    echo "FATAL: shizuku-$1-13.1.5.aar SHA-256 $actual != pinned $2"
+    exit 1
+  fi
+  if [ ! -f "libs/shizuku-$1-13.1.5.jar" ]; then
+    unzip -o -q "libs-src/shizuku-$1-13.1.5.aar" classes.jar -d "build/libsjar/shizuku-$1"
+    mv "build/libsjar/shizuku-$1/classes.jar" "libs/shizuku-$1-13.1.5.jar"
+  fi
+  n=$(unzip -l "libs/shizuku-$1-13.1.5.jar" | grep -c '\.class' || true)
+  if [ "$n" -eq 0 ]; then echo "FATAL: libs/shizuku-$1-13.1.5.jar contains 0 .class files"; exit 1; fi
+}
+fetch_shizuku api 4def9bde498ef8626614c2fc5db9af4749c86f16f6c33e3f5658d35e70bab59b
+fetch_shizuku provider b0f18cd9812464ec171c53cac93a819fe411718a3965c311f01eb4de265381b3
+fetch_shizuku aidl 33fe7191cdd69fcb66d649264f3b0c47acb2f3d6343afc05b98dbbff6f221963
+fetch_shizuku shared 4659642c9339be0a26e9c65bb8648f7ad6d8f4a465f557993ccbc78802381635
+SHIZUKU_JARS=$(ls libs/shizuku-*-13.1.5.jar | tr '\n' ':')
+CP_LIBS=$(ls build/libsjar/*-classes.jar libs/annotation-*.jar libs/collection-*.jar libs/lifecycle-common-*.jar libs/core-common-*.jar libs/concurrent-futures-*.jar | tr '\n' ':')$SHIZUKU_JARS
+DEX_LIBS="$(ls build/libsjar/*-classes.jar libs/collection-*.jar libs/lifecycle-common-*.jar libs/core-common-*.jar libs/concurrent-futures-*.jar) $(ls libs/shizuku-*-13.1.5.jar)"
 
 echo "== javac =="
 find src build/gen -name "*.java" > build/sources.txt
@@ -187,6 +228,14 @@ if [ -n "$missing" ]; then
   exit 1
 fi
 echo "dex guard OK: all referenced androidx classes are defined"
+# v2.7.0: the Shizuku client classes must be DEFINED in the dex,
+# not merely referenced (same defect class as the v2.2.0
+# ArrayMap crash, applied to the boost libraries).
+for libcls in "Lrikka/shizuku/Shizuku;" "Lrikka/shizuku/ShizukuProvider;"; do
+  grep -q "^$libcls" build/defined.txt \
+    || { echo "FATAL: library class $libcls missing from dex"; exit 1; }
+done
+echo "dex guard OK: Shizuku client classes defined"
 
 echo "== package dex =="
 (cd build/dex && zip -q ../unsigned.apk classes.dex)

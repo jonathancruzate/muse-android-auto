@@ -6,7 +6,16 @@
 
     <queries>
         <package android:name="com.facebook.aura" />
+        <!-- v2.7.0: detect the optional Shizuku install. -->
+        <package android:name="moe.shizuku.privileged.api" />
     </queries>
+
+    <!-- v2.7.0 Shizuku OPTIONAL boost: declaring the API
+         permission and provider only lets Shizuku hand this app
+         its binder when the user grants access inside Shizuku.
+         The app works fully without Shizuku installed; nothing
+         here grants anything by itself. -->
+    <uses-permission android:name="moe.shizuku.manager.permission.API_V23" />
 
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- v2.6.3: AudioManager.setMicrophoneMute requires this;
@@ -23,6 +32,19 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:allowBackup="false"
         android:theme="@style/SuiteTheme">
+
+        <!-- v2.7.0 Shizuku client registration (provider AAR
+             contract): V3 support meta-data plus the binder
+             provider Shizuku delivers its binder through. -->
+        <meta-data android:name="moe.shizuku.client.V3_SUPPORT"
+            android:value="true" />
+        <provider
+            android:name="rikka.shizuku.ShizukuProvider"
+            android:authorities="com.jonathancruzate.metamuseandroidauto.shizuku"
+            android:enabled="true"
+            android:exported="true"
+            android:multiprocess="false"
+            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
 
         <!-- Android Auto media app declaration -->
         <meta-data

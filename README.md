@@ -1,4 +1,4 @@
-# Muse for Android Auto: Android Auto media app (v2.6.4, built 2026-12-17)
+# Muse for Android Auto: Android Auto media app (v2.7.0, built 2026-12-22)
 
 > **Renamed in v2.2.2:** the app's display name is now **Muse for
 > Android Auto** (the user's order, 2026-10-31). It was formerly
@@ -983,6 +983,46 @@ verification is still owed. APK:
 Latest, verified by connector get_latest_release read-back
 (tag v2.6.3, title Muse for Android Auto 2.6.3, asset
 804,658 bytes, published 3:11 PM ET).
+
+## v2.7.0 (2026-12-22): optional Shizuku boost
+
+Suite-wide Shizuku rollout (Jonathan approved 2026-12-22; Device
+Assistance v1.57.0 is the reference). Honest verdict for this
+app: the car host surface gains nothing from shell privilege
+(the Auto media template and transport callbacks are owned by
+the car host, Android Auto developer settings live in Google
+Play services, mic mute already works), so no boost code runs
+on the car path. Phone setup and session controls gain two
+things: a one-tap enable of this app's own accessibility
+service when the boost is granted (setup step 1 otherwise means
+a trip through Android Settings), and shell input injection as
+a fallback when an accessibility node click fails (voice,
+mute, and end-call taps, plus Back/Home in the end-call
+fallback chain). Bounds: the boost does not replace the
+accessibility service, cannot dismiss a secure keyguard, and
+the app works fully without Shizuku (quiet "Boost: off" line,
+no prompt, no nag; one request button only when Shizuku is
+installed and running but ungranted, grant inside Shizuku,
+never self-grant). Narrow UserService verbs only: ping, tap,
+Back/Home, enable own accessibility component. No shell
+passthrough. Vendored official dev.rikka.shizuku 13.1.5
+(api/provider/aidl/shared, AAR+POM in libs-src/, extracted
+jars in libs/, pinned SHA-256 verified in build.sh; hashes in
+docs/v2.7.0-shizuku-boost-2026-12-22.md). No AndroidX added.
+
+Verified: built clean (dex guards pass, Shizuku client classes
+defined in dex), apksigner same certificate (314b8616 prefix),
+aapt2 badging versionCode 25, versionName 2.7.0, API_V23
+permission and ShizukuProvider declared. APK
+`Muse-Android-Auto-2.7.0.apk`, 825,218 B, SHA-256
+`a1ee0cb794848e38477ee8fbbb38af7cdb5cdfd4ca24df3ad9d0eb6a9b157998`.
+Installed on the Fold8 (SM-F971U1) over the VM ADB lane under
+the suite device lock: install Success, read back versionCode
+25, versionName 2.7.0, lastUpdateTime 2026-12-22 16:21:24 ET;
+Shizuku 13.6.0.r1086.2650830c present on device; API_V23
+granted over ADB (pm grant exit 0, dumpsys read-back
+granted=true); accessibility service already enabled and left
+unchanged. In-car verification still owed, as before.
 
 ## Updates with Obtainium
 

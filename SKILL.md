@@ -44,8 +44,8 @@ are the same document — update both in the same handling, always.
   Voice Mode"** (capital V, capital M) since v2.5.3.
 - **Version source of truth:** `VERSION_CODE` / `VERSION_NAME` at
   the top of `auto-app/build.sh`, mirrored in the header of
-  `auto-app/README.md`. Current: **v2.6.4, versionCode 24** (built
-  2026-12-17) — the mic toggle is stateless (see the toggle
+  `auto-app/README.md`. Current: **v2.7.0, versionCode 25** (built
+  2026-12-22) — the mic toggle is stateless (see the toggle
   guardrail below). Album art remains dynamic as of v2.5.5 (built
   2026-11-04) — album art is DYNAMIC (any user's own Muse avatar;
   see the guardrail below). It supersedes v2.5.4 (hardcoded one
@@ -104,6 +104,20 @@ are the same document — update both in the same handling, always.
   plus setup instructions and the CrashLog panel (below). Since
   v2.5.5 it also carries the "Set your Muse avatar" picker +
   clear button for the dynamic album art (below).
+- `ShizukuBoost` + `BoostUserService` (v2.7.0, 2026-12-22):
+  OPTIONAL Shizuku boost, suite pattern (Device Assistance
+  v1.57.0 reference). Honest scope: the car host surface gains
+  nothing from shell privilege, so no boost code runs on the
+  car path. Phone-side gains only: one-tap enable of this app's
+  own accessibility service during setup, and shell tap
+  injection fallback when an accessibility node click fails
+  (voice/mute/end taps, Back/Home fallback chain). Works fully
+  without Shizuku (quiet "Boost: off", no nag, one request
+  button only when installed+running+ungranted, never
+  self-grant). Narrow verbs only (ping, tap, Back/Home, enable
+  own accessibility component), no shell passthrough. Vendored
+  dev.rikka.shizuku 13.1.5 with pinned SHA-256 in build.sh;
+  record in `docs/v2.7.0-shizuku-boost-2026-12-22.md`.
 - `MuseAvatar` (v2.5.5) — resolves the media art dynamically:
   user-chosen avatar in app-private storage first, bundled
   generic placeholder second, null on failure. See the album-art
