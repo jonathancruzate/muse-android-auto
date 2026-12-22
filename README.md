@@ -1,4 +1,4 @@
-# Muse for Android Auto: Android Auto media app (v2.7.0, built 2026-12-22)
+# Muse for Android Auto: Android Auto media app (v2.8.0, built 2026-12-22)
 
 > **Renamed in v2.2.2:** the app's display name is now **Muse for
 > Android Auto** (the user's order, 2026-10-31). It was formerly
@@ -983,6 +983,112 @@ verification is still owed. APK:
 Latest, verified by connector get_latest_release read-back
 (tag v2.6.3, title Muse for Android Auto 2.6.3, asset
 804,658 bytes, published 3:11 PM ET).
+
+## v2.8.0 (2026-12-22): the Muse avatar sets itself automatically
+
+Jonathan's order (2026-12-22): "Upgrade android auto app so muse
+avatar can be set automatically." Until v2.7.0 the dynamic avatar
+(v2.5.5) was manual only: the MainActivity picker, or a build-time
+`MUSE_AVATAR_FILE` injection. The Muse app exposes no avatar API
+or intent (REA-FINDINGS.md), so automatic means the app accepts
+the current avatar from whoever legitimately holds the image (the
+user's Muse agent, a share sheet, Device Assistance, ADB) and
+applies it by itself. No picker, no new runtime permission.
+Resolution order is now: automatic drop / SET_AVATAR import, then
+the manual picker, then build-time injection, then the bundled
+generic placeholder. The guardrail is unchanged: art is the
+current user's Muse avatar, dynamic to any user, and no specific
+user's avatar is ever hardcoded or committed (the bundled
+`album_art.jpg` md5 `4fc34effc4920a2c3eec8dcaa159bbde` is identical
+before and after this build, in source and in the APK).
+
+What shipped:
+
+- **Auto-import drop file** (`MuseAvatar.importExternal`): on media
+  service start, MainActivity resume, and every
+  `refreshAlbumArt()`, the app checks
+  `getExternalFilesDir(null)/muse_avatar.jpg` (app-specific
+  external dir, no permission needed). If present and different by
+  SHA-256 from the last automatic import, it is center-cropped to
+  a 512x512 JPEG into app-private storage through the existing
+  pipeline (temp-file write, previous art untouched on failure,
+  decode capped at 2048px, 20 MB source cap, non-images
+  rejected), media metadata and browse art refresh immediately,
+  and a verifiable receipt is written next to the drop file as
+  `avatar_status.txt` (`result`, `source`, `source_sha256`,
+  `internal_sha256`, `timestamp_ms`).
+- **Exported SET_AVATAR / CLEAR_AVATAR broadcasts**
+  (`com.jonathancruzate.metamuseandroidauto.SET_AVATAR`, handled by
+  DriveReceiver, no UI): no extras imports the drop file now; a
+  granted image URI in EXTRA_STREAM, ClipData, or the intent data
+  is saved directly. CLEAR_AVATAR removes the set art, any pending
+  drop file, and the receipt. Tradeoff, stated plainly: these are
+  exported so the user's agent can reach them, so any app can send
+  them, and all they can change is this app's album art. No
+  session control and no other state is reachable through them.
+- **Share target**: MainActivity accepts `ACTION_SEND` `image/*`,
+  so sharing an avatar image to the app sets it automatically.
+- **Manual picker kept as fallback.** An explicit pick or clear
+  deletes any pending drop file and receipt, so auto-import cannot
+  instantly revert the user's explicit choice; a later automatic
+  push reapplies, which is intended. The MainActivity status line
+  now reports the avatar source honestly: automatic, yours
+  (custom), or generic. MainActivity copy says automatic is
+  primary and the picker is the fallback.
+- **Agent push tool** (`tools/push-avatar.py`, stdlib plus Pillow,
+  same as build.sh): takes an avatar image path at runtime
+  (webp/png/jpg), converts center-crop 512x512 JPEG, pushes over
+  ADB to
+  `/sdcard/Android/data/com.jonathancruzate.metamuseandroidauto/files/muse_avatar.jpg`,
+  broadcasts SET_AVATAR, and verifies by reading back
+  `avatar_status.txt` and comparing SHA-256 (exit 0 only on a
+  verified match; clear failures and exit codes; `--help`,
+  `--serial`, `--clear`, `--no-launch-fallback`). With no
+  `--serial` it resolves the Fold8 lane through
+  `~/workspace/bin/adb-ensure.sh` when present. If no receipt
+  appears halfway through the wait, it opens MainActivity once so
+  the onResume import runs, unless `--no-launch-fallback` is set.
+  Exact invocation from the VM:
+  `~/workspace/muse-android-auto/auto-app/tools/push-avatar.py ~/workspace/<avatar.get image_path>`
+- **Ongoing automation wired**: the `avatar-weather-daily-look`
+  cron gained step 12 (sync-always: push the current avatar with
+  the tool and verify the receipt on every run, failure reported
+  and never blocking the outfit change), and the
+  `local-avatar-creation-qa` skill now requires the same push
+  after any avatar.set or approved outfit change.
+
+Verified: built clean with both raw-build guards passing (empty
+library fetch guard and dex completeness guard, never weakened);
+apksigner certificate SHA-256
+`314b8616cae18a226d91fedbf84fc771a9bc80cf0dcdd52514d55ebddec19c22`;
+aapt2 badging package
+`com.jonathancruzate.metamuseandroidauto`, versionCode 26,
+versionName 2.8.0; DEX contains SET_AVATAR, CLEAR_AVATAR,
+avatar_status.txt, and importExternal; bundled generic art md5
+unchanged (above). APK `Muse-Android-Auto-2.8.0.apk`, 825,218 B,
+SHA-256
+`03297b3536f62e4f766c30aa1a48ac9e851dc3c3da274d4b5e1351366ed2bdeb`.
+Installed over the top on the Fold8 (SM-F971U1) over the VM ADB
+lane: install Success, read back versionCode 26, versionName
+2.8.0, lastUpdateTime 2026-12-22 5:05:30 PM ET. Automatic proof
+with no picker: `tools/push-avatar.py` with the then-current
+avatar (avatar.get image_path
+`workspace/avatars/avatar-1797073264878303718-0.webp`) verified
+`result=imported source=automatic
+source_sha256=8fa4764d04f0d7ec75e5dfb3bfbbee2b82e2f7427f296bd034cce0a5050f18df
+internal_sha256=0d01e8aba7170074c9e24ef82701137c6260517edb44791b4a6cceec0d88c11d`,
+receipt read back from the device matching. Clear test:
+`--clear` removed the drop file and receipt (absent on read-back);
+an immediate repush verified again (`result=unchanged`, same
+hashes), leaving the current avatar set automatically as the
+final state. Honest limits: the phone was in active use, so no
+MainActivity status screenshot was taken (receipt plus installed
+version read-back are the on-device proof), media notification
+art was not separately verified, and the in-car Android Auto
+check remains Jonathan's parked test. The ADB wireless endpoint
+rotated repeatedly during verification (stale port, Device
+Assistance cycle, fresh ports); the push tool surfaces that as a
+clear no-device failure rather than guessing.
 
 ## v2.7.0 (2026-12-22): optional Shizuku boost
 

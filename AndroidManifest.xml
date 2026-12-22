@@ -58,6 +58,13 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- v2.8.0: sharing an avatar image to this app sets it
+                 automatically (ACTION_SEND image/*, no picker). -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
         </activity>
 
         <!-- v2.5.2: wake trampoline — wakes the phone and shows
@@ -103,6 +110,11 @@
                 <action android:name="com.jonathancruzate.metamuseandroidauto.MUTE" />
                 <action android:name="com.jonathancruzate.metamuseandroidauto.UNMUTE" />
                 <action android:name="com.jonathancruzate.metamuseandroidauto.END" />
+                <!-- v2.8.0 automatic avatar (see DriveReceiver):
+                     exported so the user's agent / ADB can set or
+                     clear only this album art, nothing else. -->
+                <action android:name="com.jonathancruzate.metamuseandroidauto.SET_AVATAR" />
+                <action android:name="com.jonathancruzate.metamuseandroidauto.CLEAR_AVATAR" />
             </intent-filter>
         </receiver>
     </application>

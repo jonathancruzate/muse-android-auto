@@ -148,10 +148,13 @@ public class MainActivity extends Activity {
         // the album art. Nothing personal is baked into the app:
         // until you pick one, a generic placeholder is shown.
         TextView avatarText = new TextView(this);
-        avatarText.setText("\nYour Muse avatar (shown in the car): pick an image of your own "
-                + "Muse's avatar and this app will use it as its picture in Android Auto. "
-                + "If the media service is already running the new picture applies right away; "
-                + "otherwise it applies the next time the service starts.");
+        avatarText.setText("\nYour Muse avatar (shown in the car): this is automatic. "
+                + "Your Muse agent pushes your current avatar to this app and it applies "
+                + "by itself, including after outfit changes. Sharing an avatar image to "
+                + "this app also sets it. The picker below is only a fallback: pick an "
+                + "image of your own Muse's avatar and this app will use it as its picture "
+                + "in Android Auto. A new picture applies right away when the media "
+                + "service is running, otherwise the next time it starts.");
         styleText(avatarText, 14, R.color.foreground, false);
         root.addView(avatarText);
 
@@ -215,6 +218,7 @@ public class MainActivity extends Activity {
         ScrollView scroll = new ScrollView(this);
         scroll.addView(root);
         setContentView(scroll);
+        handleSharedAvatar(getIntent());
         // v2.2.1: start the media service AFTER the first frame, off
         // onCreate's critical path. A synchronous startService here
         // runs DriveMediaService.onCreate inline; if that init ever
@@ -250,7 +254,42 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        // v2.8.0: automatic avatar import, no picker needed.
+        try {
+            if (MuseAvatar.importExternal(this)
+                    && DriveMediaService.active != null) {
+                DriveMediaService.active.refreshAlbumArt();
+            }
+        } catch (Throwable t) {
+            CrashLog.record(this, "onResume(avatar)", t);
+        }
         refreshStatus();
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        handleSharedAvatar(intent);
+    }
+
+    /** v2.8.0: ACTION_SEND image/* share target. Sharing an avatar
+     *  image to this app sets it automatically. */
+    private void handleSharedAvatar(Intent intent) {
+        try {
+            if (intent == null || !Intent.ACTION_SEND.equals(intent.getAction())) return;
+            Uri uri = DriveReceiver.streamUri(intent);
+            if (uri == null) return;
+            boolean ok = MuseAvatar.saveFromUri(this, uri, MuseAvatar.SOURCE_AUTOMATIC);
+            if (ok && DriveMediaService.active != null) {
+                DriveMediaService.active.refreshAlbumArt();
+            }
+            Toast.makeText(this, ok ? "Your Muse avatar is set automatically"
+                    : "That image could not be used", Toast.LENGTH_SHORT).show();
+            refreshStatus();
+        } catch (Throwable t) {
+            CrashLog.record(this, "handleSharedAvatar", t);
+        }
     }
 
     private void refreshStatus() {
@@ -282,7 +321,7 @@ public class MainActivity extends Activity {
             status.setText("\nStatus: accessibility " + (a11y ? "ON" : "OFF")
                     + " - mic " + (Mic.isMuted(this) ? "MUTED" : "live")
                     + " - session " + (SessionState.armed ? "armed" : "not armed")
-                    + " - avatar " + (MuseAvatar.hasCustom(this) ? "yours (custom)" : "generic")
+                    + " - avatar " + MuseAvatar.sourceLabel(this)
                     + " - boost " + (ShizukuBoost.boostOn(this) ? "ON" : "off")
                     + (DriveMediaService.initFailed ? " - media service INIT FAILED" : ""));
         } catch (Throwable t) {
@@ -292,7 +331,7 @@ public class MainActivity extends Activity {
             String crash = CrashLog.read(this);
             crashView.setText(crash.length() == 0
                     ? "\nCrash log: empty (no crash recorded by v2.3.1+)."
-                    : "\nLast recorded crash / failure — screenshot this for Muse:\n\n" + crash);
+                    : "\nLast recorded crash / failure: screenshot this for Muse:\n\n" + crash);
         }
     }
 

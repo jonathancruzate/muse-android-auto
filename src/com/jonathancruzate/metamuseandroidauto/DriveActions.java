@@ -17,6 +17,15 @@ public final class DriveActions {
     public static final String ACTION_MUTE   = PKG + ".MUTE";
     public static final String ACTION_UNMUTE = PKG + ".UNMUTE";
     public static final String ACTION_END    = PKG + ".END";
+    // v2.8.0 automatic avatar: exported on purpose so the user's
+    // Muse agent, Device Assistance, a share sheet, or ADB can set
+    // the album art with no picker and no UI. Tradeoff, stated
+    // plainly: any app can send these, and all they can reach is
+    // this app's album art (set from a granted image URI or the
+    // external drop file, or clear it). No session control, no
+    // other state, is reachable through them.
+    public static final String ACTION_SET_AVATAR   = PKG + ".SET_AVATAR";
+    public static final String ACTION_CLEAR_AVATAR = PKG + ".CLEAR_AVATAR";
 
     private DriveActions() {}
 

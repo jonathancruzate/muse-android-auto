@@ -1,19 +1,24 @@
+---
+name: local-muse-android-auto
+description: How Muse interacts with and uses Muse for Android Auto, the Android Auto media app that gives Jonathan eyes-free control of a Muse voice session while driving (mic button starts/hangs up, Play/Pause mutes and unmutes). Use whenever building, installing, upgrading, verifying or troubleshooting the muse-android-auto app, when Jonathan uses Muse voice while driving, or when its playback-button controls behave unexpectedly. Follow the raw-build guards exactly, and update this skill and the in-repo copy in the same handling.
+---
+
 # Muse for Android Auto — how Muse interacts with and uses this app
 
 Muse for Android Auto is the Android Auto media app that gives
-the user eyes-free controls for a Muse voice session while driving:
+Jonathan eyes-free controls for a Muse voice session while driving:
 its car buttons are the microphone button (voice toggle,
 starts/hangs up), Play/Pause (mic live/muted), Mute/Unmute,
 and Stop/Hang up.
-Project: `<workspace>/muse-android-auto/` (app in `auto-app/`;
+Project: `~/workspace/muse-android-auto/` (app in `auto-app/`;
 repo `jonathancruzate/muse-android-auto`). The deep record is
 `auto-app/README.md` — a recreation-grade changelog per release.
 
-This skill ships with the app (the user's standing rule, 2026-11-03:
+This skill ships with the app (Jonathan's standing rule, 2026-11-03:
 every APK we build carries a skill teaching Muse how to interact
 with and use it). The in-repo copy is
-`<workspace>/muse-android-auto/SKILL.md`; the installed copy is
-`<workspace>/custom-skills/local-muse-android-auto/SKILL.md`. They
+`~/workspace/muse-android-auto/SKILL.md`; the installed copy is
+`~/workspace/custom-skills/local-muse-android-auto/SKILL.md`. They
 are the same document — update both in the same handling, always.
 
 ## The facts that shape everything
@@ -44,13 +49,14 @@ are the same document — update both in the same handling, always.
   Voice Mode"** (capital V, capital M) since v2.5.3.
 - **Version source of truth:** `VERSION_CODE` / `VERSION_NAME` at
   the top of `auto-app/build.sh`, mirrored in the header of
-  `auto-app/README.md`. Current: **v2.7.0, versionCode 25** (built
-  2026-12-22) — the mic toggle is stateless (see the toggle
-  guardrail below). Album art remains dynamic as of v2.5.5 (built
-  2026-11-04) — album art is DYNAMIC (any user's own Muse avatar;
-  see the guardrail below). It supersedes v2.5.4 (hardcoded one
-  avatar, local-only, never pushed) and v2.5.3 (which had bundled
-  the user's profile photo as the art).
+  `auto-app/README.md`. Current: **v2.8.0, versionCode 26** (built
+  2026-12-22) — the Muse avatar sets itself AUTOMATICALLY (drop
+  file auto-import + exported SET_AVATAR + share target +
+  `tools/push-avatar.py`; see the album-art guardrail below).
+  Album art has been dynamic since v2.5.5 (built 2026-11-04):
+  any user's own Muse avatar, never hardcoded. It supersedes
+  v2.5.4 (hardcoded one avatar, local-only, never pushed) and
+  v2.5.3 (which had bundled Jonathan's profile photo as the art).
 - **Signing:** one certificate since v1 (SHA-256 prefix
   `314b8616…`); keystore `auto-app/keystore/musedrive.keystore`,
   alias `musedrive`, password file alongside it (0600). Same
@@ -75,7 +81,7 @@ are the same document — update both in the same handling, always.
     `hatch_voice_button`, then text/description; retries ~7 s).
     Session live → hang up (same end-call path as Stop).
 - **Samsung header row (v2.6.4, versionCode 24, Dec 17, 2026):** Jonathan's suite fix order. Phone MainActivity lone 22sp title became the suite header row: title left, refresh icon button right (44dp, re-reads status and crash log), scrolling with content. No pill nav exists; car screens use platform templates and are exempt. APK 804,738 bytes, SHA-256 `5947e209fdfff72f57e4bd94f9bded991d4387333f0af2908eb6665693a43e35`. Installed on the Fold8, read back 2.6.4/24, lastUpdateTime 2026-12-17 03:07:19.
-- **All car buttons work (v2.6.3):** v2.6.3 (code 23, Dec 14, 2026) restores and fixes every car button. v2.6.1 had removed Mute, Hang up, and Play/Pause/Stop on a misread of the user's bug report ("the only function button is the microphone button" meant only the mic WORKED; his correction 3:57 AM EST: "it's a bug we have to fix for Android auto, fix the other buttons"). Root causes found and fixed: (1) Mute/Pause called AudioManager.setMicrophoneMute without the MODIFY_AUDIO_SETTINGS permission, so it silently did nothing (proven on Fold8: dumpsys audio mic mute FromApi stayed false; after adding the permission, FromApi true on mute, false on unmute); mute/unmute also tap Muse's own in-call mute control now. (2) Only a static Mute custom action was advertised, never Unmute, so repeat presses re-muted and read as dead; the advertised action now flips Mute/Unmute with live mic state. (3) Hang up/Stop end-call hunt missed the live hatch-voice-end-call-button id and clicked first substring label matches; ids fixed, exact labels only. (4) DriveAccessibilityService was not enabled/bound on the Fold8 at all, killing hang-up tap, toggle hunt, and volume keys; enabled via settings append Dec 14, 2026 and verified bound, and the app now falls back to opening Muse when the service is off instead of a silent toast. Installed Fold8 v2.6.3/23 read-back verified. In-car verification still owed. Source pushed to GitHub Dec 16, 2026 (commit 0025fd6, read back matching local); released Dec 16, 2026 as [v2.6.3](https://github.com/jonathancruzate/muse-android-auto/releases/tag/v2.6.3), Latest, asset Muse-Android-Auto-2.6.3.apk, 804,658 bytes, SHA-256 3644c3b430c729afa1484cb27e55e9d1aa3d50b757b4f971a1811230f68cdfea, verified by connector get_latest_release read-back (tag v2.6.3, title Muse for Android Auto 2.6.3, published 3:11 PM ET).
+- **All car buttons work (v2.6.3):** v2.6.3 (code 23, Dec 14, 2026) restores and fixes every car button. v2.6.1 had removed Mute, Hang up, and Play/Pause/Stop on a misread of Jonathan's bug report ("the only function button is the microphone button" meant only the mic WORKED; his correction 3:57 AM EST: "it's a bug we have to fix for Android auto, fix the other buttons"). Root causes found and fixed: (1) Mute/Pause called AudioManager.setMicrophoneMute without the MODIFY_AUDIO_SETTINGS permission, so it silently did nothing (proven on Fold8: dumpsys audio mic mute FromApi stayed false; after adding the permission, FromApi true on mute, false on unmute); mute/unmute also tap Muse's own in-call mute control now. (2) Only a static Mute custom action was advertised, never Unmute, so repeat presses re-muted and read as dead; the advertised action now flips Mute/Unmute with live mic state. (3) Hang up/Stop end-call hunt missed the live hatch-voice-end-call-button id and clicked first substring label matches; ids fixed, exact labels only. (4) DriveAccessibilityService was not enabled/bound on the Fold8 at all, killing hang-up tap, toggle hunt, and volume keys; enabled via settings append Dec 14, 2026 and verified bound, and the app now falls back to opening Muse when the service is off instead of a silent toast. Installed Fold8 v2.6.3/23 read-back verified. In-car verification still owed. Source pushed to GitHub Dec 16, 2026 (commit 0025fd6, read back matching local); released Dec 16, 2026 as [v2.6.3](https://github.com/jonathancruzate/muse-android-auto/releases/tag/v2.6.3), Latest, asset Muse-Android-Auto-2.6.3.apk, 804,658 bytes, SHA-256 3644c3b430c729afa1484cb27e55e9d1aa3d50b757b4f971a1811230f68cdfea, verified by connector get_latest_release read-back (tag v2.6.3, title Muse for Android Auto 2.6.3, published 3:11 PM ET).
 - `DriveAccessibilityService` — does the voice-button and end-call
   taps, and filters volume keys **only while a session is armed**:
   hold Vol DOWN = mute, hold Vol UP = unmute, hold BOTH = hang up.
@@ -118,10 +124,23 @@ are the same document — update both in the same handling, always.
   own accessibility component), no shell passthrough. Vendored
   dev.rikka.shizuku 13.1.5 with pinned SHA-256 in build.sh;
   record in `docs/v2.7.0-shizuku-boost-2026-12-22.md`.
-- `MuseAvatar` (v2.5.5) — resolves the media art dynamically:
-  user-chosen avatar in app-private storage first, bundled
-  generic placeholder second, null on failure. See the album-art
-  guardrail below.
+- `MuseAvatar` (v2.5.5, automatic since v2.8.0) — resolves the
+  media art dynamically and imports it automatically: external
+  drop file (`getExternalFilesDir(null)/muse_avatar.jpg`, no
+  permission) auto-imported on service start, MainActivity
+  resume, and `refreshAlbumArt()`, SHA-256 compared, receipt
+  written to `avatar_status.txt` beside the drop file; exported
+  `SET_AVATAR` / `CLEAR_AVATAR` broadcasts on DriveReceiver (no
+  extras imports the drop, a granted image URI sets directly);
+  `ACTION_SEND` `image/*` share target on MainActivity; manual
+  picker kept as fallback (explicit pick/clear deletes any
+  pending drop so auto-import cannot revert it). Agent lane:
+  `auto-app/tools/push-avatar.py <avatar image>` converts
+  512x512 JPEG, pushes over the Fold8 ADB lane, broadcasts
+  SET_AVATAR, and verifies the receipt hash (exit 0 = verified).
+  The `avatar-weather-daily-look` cron (step 12, sync-always)
+  and `local-avatar-creation-qa` run that push after every
+  avatar set/outfit change. See the album-art guardrail below.
 - `CrashLog` (v2.3.1) — a default uncaught-exception handler (and
   the guarded paths) record traces to the app-private
   `last_crash.txt`; MainActivity displays it with a Clear button.
@@ -130,11 +149,11 @@ are the same document — update both in the same handling, always.
 
 ## Build lane (raw build — the guards are the point)
 
-- Build: `cd <workspace>/muse-android-auto/auto-app && ./build.sh`.
+- Build: `cd ~/workspace/muse-android-auto/auto-app && ./build.sh`.
   Raw javac/d8/aapt2 flow, **no Gradle, no emulator**. Toolchain:
-  the leftover SDK at <workspace>/meta-muse-widget/tools/sdk used
+  the leftover SDK at ~/workspace/meta-muse-widget/tools/sdk used
   read-only (build-tools 35.0.0, platform android-35; the app
-  project itself moved to <workspace>/muse-widget) + Temurin
+  project itself moved to ~/workspace/muse-widget) + Temurin
   JDK 21 from the local-rea tools.
   minSdk 29, targetSdk 35. Output:
   `Muse-Android-Auto-<version>.apk`, signed and apksigner-verified
@@ -181,7 +200,7 @@ are the same document — update both in the same handling, always.
   (grants are per-package and do not carry over); **re-import the
   three macros** (`.MUTE`/`.UNMUTE`/`.END` action strings move
   with the package; regenerate via `macros/build_macros.py`).
-- Phone-side setup checklist (the user's hands, parked — never
+- Phone-side setup checklist (Jonathan's hands, parked — never
   while driving; README v2.2.1): Android Auto → Developer
   settings → **Unknown sources ON** (required for any sideloaded
   Auto app to appear); Customize launcher → Muse for Android
@@ -202,7 +221,7 @@ are the same document — update both in the same handling, always.
   notification show the media service is alive; the CrashLog
   panel is the verdict for crashes — if a build "keeps crashing,"
   get a screenshot of that panel before theorizing.
-- In-car behavior is verified by the user's parked tests (the
+- In-car behavior is verified by Jonathan's parked tests (the
   checklist lives in `auto-app/README.md`). An adb/dumpsys
   verification lane is **not** established for this project —
   the README (v2.3.1) records the adb/logcat lane as
@@ -211,7 +230,7 @@ are the same document — update both in the same handling, always.
 
 ## When Muse reaches for this
 
-- the user is driving (or about to) and wants to talk to Muse
+- Jonathan is driving (or about to) and wants to talk to Muse
   hands-free: this app is the start/mute/hang-up surface — mic
   button toggles, Play/Pause or the volume-key holds mute, and
   in a live call he can also just say "mute" / "hang up" to Muse
@@ -243,7 +262,7 @@ published release page shows the asset at the built APK's size.
 Obtainium tracks these releases, so a version without a release
 never reaches the phone's updater. Before 2026-12-11 the
 releases were cut by hand; the browser lane is the standing
-procedure since the user's order that night.
+procedure since Jonathan's order that night.
 
 
 ### Binary art on GitHub (icon PNGs, album art)
@@ -267,25 +286,36 @@ first.
 
 - **Album art in this app is the CURRENT USER'S Muse avatar,
   and it is DYNAMIC — never hardcode or commit any specific
-  user's avatar** (the user's corrections, 2026-11-04: the app
+  user's avatar** (Jonathan's corrections, 2026-11-04: the app
   accesses Muse, so it shows Muse, never the user — "make
   sure that it's dynamic to any user's Muse avatar, not just
-  yours"). Resolution order, all in `MuseAvatar.java`:
-  (1) **runtime first** — a user-chosen image in app-private
-  storage (`filesDir/muse_avatar.jpg`), set from MainActivity's
-  "Set your Muse avatar" system image picker (any user picks
-  THEIR Muse's avatar; a clear button reverts to generic);
-  (2) **build-time second** — `build.sh`'s optional
-  `MUSE_AVATAR_FILE` env var injects an image for that build
-  only and restores the generic source on exit (this is how a
-  Muse agent building for its own user injects that user's
-  active avatar); (3) **generic fallback** — the bundled
-  `res/drawable-nodpi/album_art.jpg` in the source is a
-  non-person generic "M" placeholder. History: v2.5.3 shipped
-  the user's profile photo; v2.5.4 hardcoded Muse's avatar
-  (the user's Muse) and was superseded by v2.5.5 before ever
-  being pushed. Never bundle a person's photo or any one
-  user's avatar as this app's committed art again.
+  yours"; automatic since his 2026-12-22 order "Upgrade android
+  auto app so muse avatar can be set automatically"). Resolution
+  order, all in `MuseAvatar.java`:
+  (1) **automatic first** (v2.8.0) — drop-file auto-import /
+  exported `SET_AVATAR` broadcast / `ACTION_SEND` share target,
+  driven agent-side by `tools/push-avatar.py` with the current
+  `avatar.get` image_path and verified by the
+  `avatar_status.txt` receipt hash; the daily weather cron and
+  avatar QA skill run it after every set/outfit change, so the
+  car art tracks the current avatar with no picker;
+  (2) **manual picker** — MainActivity's "Set your Muse avatar"
+  picker (any user picks THEIR Muse's avatar; explicit pick or
+  clear deletes any pending drop file, a later push reapplies);
+  (3) **build-time** — `build.sh`'s optional `MUSE_AVATAR_FILE`
+  env var injects an image for that build only and restores the
+  generic source on exit; (4) **generic fallback** — the bundled
+  `res/drawable-nodpi/album_art.jpg` is a non-person generic "M"
+  placeholder (md5 `4fc34effc4920a2c3eec8dcaa159bbde`, unchanged
+  in v2.8.0 source and APK). Exported-surface tradeoff, plainly:
+  any app can send SET_AVATAR/CLEAR_AVATAR, and all they can
+  change is this album art; no other state is reachable.
+  History: v2.5.3 shipped Jonathan's profile photo; v2.5.4
+  hardcoded Stef's avatar (Jonathan's Muse) and was superseded
+  by v2.5.5 before ever being pushed. Never bundle a person's
+  photo or any one user's avatar as this app's committed art
+  again, and never commit a personal avatar image for the push
+  tool: it takes the path at runtime.
 - **Never bypass the two build guards** (above) — a green build
   that skipped them is how the ArrayMap defect shipped four
   releases in a row.
@@ -293,7 +323,7 @@ first.
   v2.3.1 shipped theories on top of an unproven diagnosis; the
   CrashLog trace settled it in minutes. Evidence first: CrashLog
   screenshot or it didn't happen.
-- **The mic toggle must stay stateless** (v2.5.8, the user's
+- **The mic toggle must stay stateless** (v2.5.8, Jonathan's
   order 2026-12-11): never persist a toggle-direction flag (the
   pre-v2.5.8 `muse_drive_session` persistence is retired). The
   v2.5.2 restart concern it once served is now handled by
@@ -334,19 +364,3 @@ first.
 - `macros/` — the four MacroDroid macros + `build_macros.py`
   generator (fallback lane; re-import after package renames).
 - `hidden_files/` — per-release briefs and execution logs.
-
-## Design: Muse Android suite design system (Dec 14, 2026)
-
-This app follows the shared suite spec at
-`<workspace>/android-suite-design/DESIGN-SYSTEM.md` (derived from
-`local-muse-spaces-apps`): canvas `#F3F3F1` / `#000000`, card
-`#FFFFFF` / `#1C1C1E`, selected fill `#E7E7EA` / `#3A3A3C`, primary
-text `#1B1B1B` / `#F2F2F7`, muted `#6E6E73` / `#98989F`, hairline
-`#E3E3E0` / `#2C2C2E`, urgent `#D93025` / `#FF453A`, accent is the
-near-black / near-white pill. Cards 20dp radius (28dp large detail),
-pill actions, flat hairline rows, 16dp screen padding, title 22sp
-medium, row name 16sp medium, body 14sp, muted 13sp, same-line
-same-height controls, text fits its element, one control per
-function, no decision-narrating notes. Light and dark both follow
-the system. UI only: behavior, permissions, and signing preserved.
-Platform override: the in-car surface is the Android Auto media template, owned by the car host; suite tokens and geometry apply to the phone setup screen only. Suite redesign landed in v2.6.0 (code 20).

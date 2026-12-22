@@ -131,6 +131,9 @@ public class DriveMediaService extends MediaBrowserServiceCompat {
             // toggle is stateless and SessionState.armed is
             // re-derived from live Muse window observation.
             audioManager = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+            // v2.8.0: automatic avatar import before first metadata,
+            // so a pushed avatar applies with no picker and no UI.
+            MuseAvatar.importExternal(this);
 
             session = new MediaSessionCompat(this, "MuseDrive");
             session.setCallback(new SessionCallback());
@@ -217,6 +220,8 @@ public class DriveMediaService extends MediaBrowserServiceCompat {
      *  without waiting for a restart. Guarded like every entry point. */
     public void refreshAlbumArt() {
         try {
+            // v2.8.0: pick up a newly dropped automatic avatar too.
+            MuseAvatar.importExternal(this);
             if (session == null) return;
             applyMetadata();
             notifyChildrenChanged(ROOT_ID);
